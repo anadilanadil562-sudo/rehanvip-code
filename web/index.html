@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070b18" />
+<title>REHANVIP CODE · AI Coding Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%233b6bf5'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='monospace' font-size='34' fill='white'%3ER%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="style.css?v=17" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">R</div>
+      <div class="brand-text">
+        <strong>REHANVIP <span>CODE</span></strong>
+        <small>Google AI Studio · Coding Agent</small>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <label class="model-picker" title="Gemini model">
+        <span class="dot" id="modelDot"></span>
+        <select id="modelSelect" aria-label="Choose Gemini model"></select>
+      </label>
+      <button class="btn ghost small" id="keyBtn" type="button">
+        <span class="key-dot" id="keyDot"></span><span id="keyLabel">API Key</span>
+      </button>
+      <span class="app-ver" id="appVer" title="App version">v17</span>
+      <button class="btn ghost small icon-only" id="newProjectBtn" type="button" title="Naya project — files + chat clear">🆕</button>
+      <button class="btn ghost small icon-only" id="newChatBtn" type="button" title="New chat">＋</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Chat -->
+    <section class="pane chat-pane" id="chatPane">
+      <div class="pane-head">
+        <div>
+          <h1>Coding Chat</h1>
+          <p id="chatSub">Poochho kuch bhi — code likho, fix karo, samjho.</p>
+        </div>
+        <div class="mode-toggle" role="group" aria-label="Mode">
+          <button type="button" data-mode="chat" class="active">Chat</button>
+          <button type="button" data-mode="build">Build</button>
+        </div>
+      </div>
+
+      <div class="messages" id="messages" aria-live="polite"></div>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="composer-box">
+          <textarea id="prompt" rows="1" placeholder="Example: ek todo app banao with dark UI aur localStorage…" maxlength="30000"></textarea>
+          <div class="composer-actions">
+            <button class="btn ghost small" type="button" id="attachBtn" title="Active file context add karo">+ File</button>
+            <button class="send-btn" type="submit" id="sendBtn" title="Send (Enter)">
+              <span id="sendIcon">➤</span>
+            </button>
+          </div>
+        </div>
+        <div class="composer-hint">
+          <span>Enter = send · Shift+Enter = new line</span>
+          <span id="contextChip" class="chip hidden"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- Workspace -->
+    <section class="pane work-pane" id="workPane">
+      <div class="pane-head workspace-head">
+        <div class="ws-tabs" role="tablist">
+          <button type="button" data-view="code" class="active">Code</button>
+          <button type="button" data-view="preview">Preview</button>
+          <button type="button" data-view="files">Files</button>
+        </div>
+        <div class="ws-actions">
+          <button class="btn ghost small" type="button" id="uploadBtn" title="ZIP ya project files upload karo">📤 Upload</button>
+          <button class="btn ghost small" type="button" id="checkBtn" title="Code errors check karo">🔍 Check</button>
+          <button class="btn ghost small" type="button" id="deployBtn" title="Netlify / Vercel / GitHub Pages par deploy karo">🚀 Deploy</button>
+          <button class="btn ghost small" type="button" id="copyFileBtn" title="Copy file">Copy</button>
+          <button class="btn ghost small" type="button" id="downloadBtn" title="Download ZIP">⬇ ZIP</button>
+        </div>
+      </div>
+
+      <div class="workspace" id="workspace" data-view="code">
+        <aside class="file-sidebar" id="fileSidebar">
+          <div class="sidebar-title">
+            <span>PROJECT</span>
+            <button type="button" id="newFileBtn" title="New file">＋</button>
+          </div>
+          <div id="fileList" class="file-list"></div>
+          <div class="sidebar-foot">
+            <button type="button" class="link-btn" id="clearProjectBtn" title="Purani files hata ke naya project shuru karo">🆕 New project</button>
+          </div>
+        </aside>
+
+        <div class="editor-area" id="editorArea">
+          <div class="editor-top">
+            <span class="file-path" id="activePath">No file</span>
+            <div class="editor-actions">
+              <span class="save-state" id="saveState"></span>
+              <button class="btn ghost small" type="button" id="saveFileBtn">Save</button>
+            </div>
+          </div>
+          <div class="editor-body">
+            <pre class="gutter" id="gutter" aria-hidden="true"></pre>
+            <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="// Generate a project in Build mode, ya yahan code likho…"></textarea>
+          </div>
+          <div class="editor-foot" id="editorFoot">—</div>
+        </div>
+
+        <div class="preview-area" id="previewArea">
+          <div class="preview-bar">
+            <select id="previewPageSelect" class="preview-select hidden" title="Preview page"></select>
+            <button class="btn ghost small preview-open hidden" id="openPreviewBtn" type="button" title="Preview ko naye tab me kholo">↗ Open</button>
+          </div>
+          <iframe id="previewFrame" title="Project preview" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"></iframe>
+          <div class="preview-empty" id="previewEmpty">
+            <div class="empty-icon">▣</div>
+            <p>Preview ke liye project me <b>index.html</b> generate karein.</p>
+          </div>
+          <div class="preview-error hidden" id="previewError">
+            <div class="empty-icon">⚠</div>
+            <b>Preview error</b>
+            <p id="previewErrorText"></p>
+            <div class="preview-error-actions">
+              <button class="btn ghost small" type="button" id="retryPreviewBtn">Retry fix</button>
+              <button class="btn ghost small" type="button" id="dismissPreviewErrorBtn">Dismiss</button>
+            </div>
+          </div>
+          <div class="preview-fixing hidden" id="previewFixing">
+            <span class="spinner"></span>
+            <b>Auto-fix chal raha hai…</b>
+            <p id="previewFixingText">Error analyze ho raha hai</p>
+            <button class="btn ghost small" type="button" id="cancelAutoFixBtn">Cancel</button>
+          </div>
+        </div>
+
+        <div class="files-area" id="filesArea">
+          <div class="files-grid" id="filesGrid"></div>
+          <div class="preview-empty hidden" id="filesEmpty">
+            <div class="empty-icon">▤</div>
+            <p>Abhi koi file nahi. Chat me project maango ya sidebar se file add karo.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile bottom nav -->
+  <nav class="mobile-nav" id="mobileNav">
+    <button type="button" data-go="chat" class="active">💬 <span>Chat</span></button>
+    <button type="button" data-go="code">⌨ <span>Code</span></button>
+    <button type="button" data-go="preview">▣ <span>Preview</span></button>
+  </nav>
+
+  <!-- Settings dialog -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="settingsTitle">Google AI Studio</h2>
+          <p>Key sirf is device par, <code>data/settings.json</code> me save hoti hai.</p>
+        </div>
+        <button class="btn ghost small icon-only" id="closeSettings" type="button" title="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <label class="field">
+          <span>API key</span>
+          <input id="apiKeyInput" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false" />
+          <small><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">aistudio.google.com/app/apikey</a> se free key banayein.</small>
+        </label>
+
+        <label class="field">
+          <span>Default model</span>
+          <select id="settingsModel"></select>
+        </label>
+
+        <div class="key-status" id="keyStatus"></div>
+
+        <label class="toggle-row" for="autoFixToggle">
+          <input type="checkbox" id="autoFixToggle" checked />
+          <span>
+            <b>Auto-fix preview errors</b>
+            <small>Koi error aaye to AI khud code fix karke preview dubara chalata rahega.</small>
+          </span>
+        </label>
+
+        <div class="modal-actions">
+          <button class="btn ghost" id="clearKeyBtn" type="button">Remove key</button>
+          <div class="spacer"></div>
+          <button class="btn ghost" id="testKeyBtn" type="button">Test connection</button>
+          <button class="btn primary" id="saveSettingsBtn" type="button">Save</button>
+        </div>
+
+        <p class="fineprint">
+          Model response Google AI Studio quota se chalta hai. Kabhi bhi key remove kar sakte hain.
+          Yeh local build hai — koi data hamare server par nahi jata.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="deployModal" role="dialog" aria-modal="true" aria-labelledby="deployTitle">
+    <div class="modal deploy-modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="deployTitle">🚀 Deploy project</h2>
+          <p>Token sirf is device par rehta hai — server par save nahi hota.</p>
+        </div>
+        <button class="btn ghost small icon-only" id="closeDeploy" type="button" title="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="deploy-tabs" role="tablist">
+          <button type="button" data-provider="netlify" class="active">Netlify</button>
+          <button type="button" data-provider="vercel">Vercel</button>
+          <button type="button" data-provider="github">GitHub Pages</button>
+        </div>
+
+        <label class="field">
+          <span id="deployTokenLabel">Netlify personal access token</span>
+          <input id="deployToken" type="password" placeholder="Token paste karein" autocomplete="off" spellcheck="false" />
+          <small id="deployTokenHelp"></small>
+        </label>
+
+        <label class="field hidden" id="deployRepoField">
+          <span>Repository name</span>
+          <input id="deployRepo" type="text" placeholder="my-portfolio" autocomplete="off" spellcheck="false" />
+          <small>Naya repo banega ya isi naam wala update hoga.</small>
+        </label>
+
+        <label class="toggle-row" for="deployRemember">
+          <input type="checkbox" id="deployRemember" checked />
+          <span>
+            <b>Token is device par yaad rakho</b>
+            <small>localStorage me save hoga. Public computer par uncheck karein.</small>
+          </span>
+        </label>
+
+        <div class="deploy-status" id="deployStatus"></div>
+        <div class="deploy-result hidden" id="deployResult"></div>
+
+        <div class="modal-actions">
+          <button class="btn ghost" id="verifyDeployBtn" type="button">Login / Verify</button>
+          <div class="spacer"></div>
+          <button class="btn primary" id="deployNowBtn" type="button">🚀 Deploy now</button>
+        </div>
+
+        <p class="fineprint">
+          Netlify, Vercel ya GitHub ka token daal kar seedha deploy hota hai. Password kabhi nahi maanga jata.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="projectUploadInput" class="hidden" multiple
+         accept=".zip,.html,.htm,.css,.js,.mjs,.json,.svg,.txt,.md,.py,.ts,.jsx,.tsx,.xml,.yml,.yaml" />
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="app.js?v=17"></script>
+</body>
+</html>

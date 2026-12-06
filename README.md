@@ -1,0 +1,174 @@
+# REHANVIP CODE
+
+Coding AI powered by **Google AI Studio (Gemini)**. Chat with an AI coding partner, generate complete
+projects, edit files, preview them live and download a ZIP — all from one local web app.
+
+- **7 Gemini models** selectable from the top bar (Gemini 3.5 Flash-Lite — the default, fastest on
+  the free tier — plus 3.1 Flash-Lite, 4 Hydrogen, 4 Neon, 4 Carbon, 3.8 Flash and 3.6 Flash).
+- **Build mode** writes complete project files (`index.html`, CSS, JS, …) straight into the workspace.
+- **Chat mode** explains code, reviews it, fixes bugs and answers questions.
+- **Live preview** for generated HTML/CSS/JS projects, with a page switcher for every `.html` file
+  and in-preview navigation between pages.
+- **Auto-fix** — if the preview throws an error (or references a missing CSS/JS file), the app sends
+  the error + project to Gemini, applies the corrected files and reloads the preview. It retries up
+  to 6 times, stops early if the AI returns unchanged code or the same error keeps coming, then shows
+  the error with a Retry button. Can be turned off in Settings.
+- **ZIP / file upload** — drag a ZIP on the workspace (or use **📤 Upload**). The server extracts it
+  safely (zip-slip/junk folders ignored), replaces the project and checks the code.
+- **Code check** — every upload is scanned for JS syntax errors, invalid JSON and missing local
+  CSS/JS/image references. Issues are shown in the preview panel and auto-fix starts on them.
+- **One-click deploy** — **🚀 Deploy** publishes the project to **Netlify**, **Vercel** or
+  **GitHub Pages** using your own hosting token. Tokens stay in your browser's localStorage and are
+  never written to the server or logs.
+- **Filename-mismatch fallback** — if `index.html` links `game-styles.css` but the project actually
+  has `game.css`, preview inlines the existing stylesheet instead of showing a broken/blank page.
+- **ZIP download** of the whole project.
+- **Zero-install backend**: only Python's standard library is used (no pip packages, no Node build).
+
+## 1. Run it
+
+```bash
+cd backend
+python3 app/main.py
+```
+
+Open <http://127.0.0.1:8000>.
+
+On Android/Termux this works out of the box with the pre-installed Python — nothing to install.
+
+From the project root you can also use `./start.sh` to run and `./stop.sh` to stop the server.
+
+### Keep it always online (auto-restart)
+
+`./online.sh` starts the server **and** a watchdog:
+
+```bash
+cd /data/user/0/ai.antigem/files/home/projects/rehanvip-code-ai
+./online.sh
+```
+
+- `keepalive.sh` checks `/health` every 15 seconds and restarts the server automatically if it
+  stops responding (logs: `data/keepalive.log`).
+- It also takes an Android **wake-lock** so the CPU does not sleep while hosting locally.
+- A boot hook is installed at `~/.termux/boot/rehanvip-code.sh` — install the **Termux:Boot** app
+  and open it once so the server starts when the phone reboots.
+- `online.sh` is also hooked into `~/.zshrc` / `~/.bashrc`, so opening a terminal brings the server
+  back automatically.
+- For Android to keep it alive, disable battery optimisation for this app
+  (Settings → Apps → Antigem/Termux → Battery → Unrestricted).
+
+Note: `127.0.0.1` is reachable only from this device. To open the app from another device on the
+same Wi-Fi, start with `HOST=0.0.0.0 ./online.sh` and use the phone's LAN IP.
+
+### Share it on the internet (free public URL)
+
+`./online.sh` also starts a free **localhost.run** SSH tunnel and its own watchdog
+(`tunnel.sh`). The current public URL is written to `data/public-url.txt`:
+
+```bash
+cat data/public-url.txt
+```
+
+The tunnel restarts automatically if it drops, but the free domain **rotates** — after a restart
+you get a new URL. For a permanent address, deploy the app itself to a free host.
+
+### Permanent free hosting (Render)
+
+A `Dockerfile` and `render.yaml` are included, so the app can run 24/7 on
+[Render](https://render.com) free tier:
+
+1. Push this folder to a GitHub repo (or use **New → Blueprint** in Render and point it at the repo).
+2. Render → **New → Web Service** → Docker → pick the repo. `render.yaml` already sets
+   `plan: free`, `healthCheckPath: /health` and `HOST=0.0.0.0`.
+3. Add the `GEMINI_API_KEY` environment variable (Render prompts for it).
+4. Open `https://<service-name>.onrender.com`.
+
+Free Render services sleep after ~15 minutes without traffic and take ~1 minute to wake up.
+`settings.json` is not persistent there, so keep the API key in the `GEMINI_API_KEY` env var.
+
+Optional environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `8000` | HTTP port |
+| `HOST` | `127.0.0.1` | Bind address (`0.0.0.0` to allow other devices on your Wi-Fi) |
+| `GEMINI_API_KEY` | – | Use a key from env instead of the Settings screen |
+
+## 2. Add your Google AI Studio key
+
+1. Open <https://aistudio.google.com/app/apikey> and create a free API key.
+2. In the app click **API Key** (top-right) or the settings dialog that opens on first run.
+3. Paste the key, choose a default model and press **Test connection**, then **Save**.
+
+The key is stored only on this device in `data/settings.json` (file mode `600`) and is never
+returned in full by the API. You can remove it any time from the same dialog.
+
+## 3. Use it
+
+- Select a model in the top bar.
+- Pick **Chat** for questions/reviews or **Build** for full project generation.
+- Example prompts:
+  - `Ek todo app banao with dark UI, filters aur localStorage.`
+  - `Mera React component slow hai, isko optimize karo.`
+  - `Yeh error kya hai: "Cannot read properties of undefined"?`
+- Generated files appear in the workspace automatically in **both** Chat and Build modes — no need to
+  press "Add to project".
+- The parser accepts `===FILE: path===` blocks **and** ordinary markdown like `### index.html` +
+  a code fence, so files still apply when the model forgets the marker format.
+- Asking for a **new** project/app/site (`naya game banao`, `new landing page create karo`) clears the
+  old files + old chat first, then builds from scratch — purana code preview me nahi rehta.
+  Small changes (`navbar add karo`, `bug fix karo`) still merge into the existing project.
+- **🆕 New project** button (top bar, double-tap) clears files + chat manually.
+- In **Preview**, use the page dropdown (top-right) to open any generated `.html` page; local links
+  inside the preview also navigate between pages.
+- Click any HTML file in the file list to switch the preview to that page, or use **Files → ▶ Preview**.
+- **↗ Open** opens the whole project in a new browser tab with working relative links (`about.html`,
+  `style.css`, `app.js` sab chalte hain).
+- If the preview errors, **Auto-fix** kicks in automatically (Settings → Auto-fix toggle).
+
+### Upload an existing project
+
+1. Click **📤 Upload** (or drag a file onto the workspace).
+2. Choose a `.zip` of your project or individual source files.
+3. The old project is replaced, the ZIP is unpacked (single top-level folder is flattened, junk like
+   `__MACOSX`, `.git`, `node_modules` is skipped, binary assets are skipped) and the preview opens.
+4. **🔍 Check** runs the code check again any time. If errors are found and Auto-fix is ON, Gemini
+   patches the files automatically.
+
+### Deploy to hosting
+
+1. Click **🚀 Deploy**.
+2. Pick **Netlify**, **Vercel** or **GitHub Pages**.
+3. Paste a personal access token (the dialog has a direct link for each provider), press
+   **Login / Verify** to confirm the account, then **🚀 Deploy now**.
+4. The live URL appears in the dialog. Netlify remembers the site id so the next deploy updates the
+   same site; GitHub remembers the repo name. Tokens are stored only in localStorage on this device
+   (uncheck "Token is device par yaad rakho" to skip saving).
+
+## Project layout
+
+```
+backend/app/main.py   zero-dependency HTTP server + Gemini streaming proxy
+web/                  UI (index.html, style.css, app.js)
+data/settings.json    local API key + model (auto-created, git-ignored)
+legacy/               original Firebase starter files (kept for reference)
+firebase/             optional legacy database rules
+```
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | server + key status |
+| `GET` | `/api/models` | the 7 Gemini models |
+| `GET` | `/api/settings` | masked settings |
+| `PUT` | `/api/settings` | save key/model |
+| `POST` | `/api/settings/test` | verify the key with a tiny request |
+| `POST` | `/api/chat` | SSE token stream (`event: token/error/done`) |
+| `POST` | `/api/upload` | extract a base64 ZIP (or text files) into project files |
+| `POST` | `/api/preview` | store a project for the new-tab preview |
+| `POST` | `/api/deploy/verify` | validate a Netlify/Vercel/GitHub token |
+| `POST` | `/api/deploy` | publish project files to a static host |
+| `POST` | `/api/download` | ZIP of provided project files |
+
+The Gemini API is called server-side, so the key never reaches the browser.

@@ -1,0 +1,11 @@
+# Local secrets and runtime files — never commit these
+data/
+
+# Downloaded tools / build leftovers
+bin/
+legacy/
+firebase/
+.github/
+__pycache__/
+*.pyc
+.DS_Store
