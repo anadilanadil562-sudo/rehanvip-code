@@ -737,6 +737,27 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_text(self, status: int, body: str, mime: str = "text/plain; charset=utf-8"):
+        data = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self._cors()
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _public_base(self) -> str:
+        """Base URL of this deployment, from the Host header (works on any domain)."""
+        host = (self.headers.get("Host") or "127.0.0.1:8000").strip()
+        if not re.fullmatch(r"[A-Za-z0-9.\-:\[\]]{1,255}", host):
+            host = "127.0.0.1:8000"
+        proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        scheme = "https" if proto == "https" else ("http" if proto == "http" else "https")
+        if host.startswith(("127.0.0.1", "localhost", "0.0.0.0")):
+            scheme = "http"
+        return f"{scheme}://{host}"
+
     def _read_json(self) -> dict:
         try:
             length = int(self.headers.get("Content-Length") or 0)
@@ -842,6 +863,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, {"models": MODELS, "default": DEFAULT_MODEL})
         if path == "/api/settings":
             return self._send_json(200, public_settings())
+        if path == "/robots.txt":
+            base = self._public_base()
+            return self._send_text(
+                200,
+                "User-agent: *\n"
+                "Allow: /\n"
+                "Disallow: /api/\n"
+                "\n"
+                f"Sitemap: {base}/sitemap.xml\n",
+            )
+        if path == "/sitemap.xml":
+            base = self._public_base()
+            body = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                f"  <url><loc>{base}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n"
+                "</urlset>\n"
+            )
+            return self._send_text(200, body, "application/xml; charset=utf-8")
         if path.startswith("/preview/"):
             return self._serve_preview(path[len("/preview/"):])
         if path.startswith("/api/"):
