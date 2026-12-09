@@ -104,6 +104,11 @@ Optional environment variables:
 | `PORT` | `8000` | HTTP port |
 | `HOST` | `127.0.0.1` | Bind address (`0.0.0.0` to allow other devices on your Wi-Fi) |
 | `GEMINI_API_KEY` | – | Use a key from env instead of the Settings screen |
+| `ADMIN_TOKEN` | generated file | Password for `/admin` (payment approval panel) |
+
+`data/` (accounts, coins, payments, admin token) is **ephemeral on Render** — a redeploy resets
+it. For permanent accounts add a Render persistent disk mounted at `/app/data`, or move users to a
+database.
 
 ## 2. Add your Google AI Studio key
 
@@ -156,12 +161,36 @@ returned in full by the API. You can remove it any time from the same dialog.
    same site; GitHub remembers the repo name. Tokens are stored only in localStorage on this device
    (uncheck "Token is device par yaad rakho" to skip saving).
 
+## Coins, plans & admin
+
+Chat is coin-based. Plans (see `PLANS` in `backend/app/main.py`):
+
+| Plan | Price | Coins |
+| --- | --- | --- |
+| Free | ₹0 | 20 / month (auto-refresh every 30 days) |
+| Starter | ₹199 / 1 month | 300 |
+| Pro | ₹399 / 3 months | 1,200 |
+| Max | ₹799 / 6 months | 3,000 |
+| Annual | ₹1199 / 12 months | 8,000 |
+
+- 1 chat message = 1 coin, build mode = 2 coins, auto-fix is free.
+- Coins are checked and deducted **server-side** before the Gemini stream starts; a failed request
+  with no tokens is refunded. Guests cannot chat — signup gives 20 coins.
+- Payment: QR / UPI ID `mddilmohamad01@ybl` → user enters the 12-digit UTR in the pricing dialog →
+  claim appears in `/admin` → **Approve & activate** adds the plan's coins and extends the plan.
+  (True automatic activation needs a payment gateway with a webhook, e.g. Razorpay/Cashfree.)
+
+Set `ADMIN_TOKEN` in the environment (or read the generated `data/admin-token.txt`) and open
+`/admin`. The token is sent as the `X-Admin-Token` header, never in the URL.
+
 ## Project layout
 
 ```
 backend/app/main.py   zero-dependency HTTP server + Gemini streaming proxy
-web/                  UI (index.html, style.css, app.js)
+web/                  UI (home, studio, login, admin + CSS/JS)
 data/settings.json    local API key + model (auto-created, git-ignored)
+data/users.json       accounts, plans and coins (PBKDF2 hashes, git-ignored)
+data/payments.json    UPI UTR claims for admin approval (git-ignored)
 legacy/               original Firebase starter files (kept for reference)
 firebase/             optional legacy database rules
 ```
@@ -174,8 +203,17 @@ firebase/             optional legacy database rules
 | `GET` | `/api/models` | the 7 Gemini models |
 | `GET` | `/api/settings` | masked settings |
 | `PUT` | `/api/settings` | save key/model |
+| `GET` | `/api/plans` | plans + coin costs |
+| `POST` | `/api/auth/signup` | create account (20 free coins) |
+| `POST` | `/api/auth/login` | login (sets signed cookie) |
+| `POST` | `/api/auth/logout` | clear session |
+| `GET` | `/api/auth/me` | current user, plan and coin balance |
+| `POST` | `/api/payment/claim` | submit a UPI UTR for plan activation |
+| `GET` | `/api/admin/payments` | pending claims (needs `X-Admin-Token`) |
+| `POST` | `/api/admin/approve` | activate a plan + add coins |
+| `POST` | `/api/admin/reject` | reject a claim |
 | `POST` | `/api/settings/test` | verify the key with a tiny request |
-| `POST` | `/api/chat` | SSE token stream (`event: token/error/done`) |
+| `POST` | `/api/chat` | SSE token stream (`meta/token/coins/error/done`) |
 | `POST` | `/api/upload` | extract a base64 ZIP (or text files) into project files |
 | `POST` | `/api/preview` | store a project for the new-tab preview |
 | `POST` | `/api/deploy/verify` | validate a Netlify/Vercel/GitHub token |

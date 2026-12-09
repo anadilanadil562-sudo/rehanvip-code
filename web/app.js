@@ -32,6 +32,7 @@
     previewPath: null,
     previewToken: 0,
     autoFixEnabled: localStorage.getItem(LS.autoFix) !== '0',
+    account: null,
   };
 
   const els = {
@@ -50,7 +51,7 @@
     deployTokenHelp: $('deployTokenHelp'), deployRepoField: $('deployRepoField'), deployRepo: $('deployRepo'),
     deployRemember: $('deployRemember'), deployStatus: $('deployStatus'), deployResult: $('deployResult'),
     deployNowBtn: $('deployNowBtn'), verifyDeployBtn: $('verifyDeployBtn'), uploadInput: $('projectUploadInput'),
-    userBox: $('userBox'),
+    userBox: $('userBox'), coinChip: $('coinChip'), coinCount: $('coinCount'),
   };
 
   /* ------------------------------------------------------------------ */
@@ -1315,11 +1316,20 @@
   /* account chip (login is optional)                                    */
   /* ------------------------------------------------------------------ */
 
+  function updateCoins(value) {
+    const coins = Number(value);
+    if (!Number.isFinite(coins)) return;
+    if (els.coinCount) els.coinCount.textContent = String(Math.max(0, Math.floor(coins)));
+    if (els.coinChip) els.coinChip.hidden = false;
+  }
+
   async function initUserBox() {
     const box = els.userBox;
     if (!box) return;
 
     function showGuest() {
+      state.account = null;
+      if (els.coinChip) els.coinChip.hidden = true;
       box.innerHTML = '<a class="user-chip guest" href="/login" title="Login ya free account">Login</a>';
     }
 
@@ -1329,10 +1339,13 @@
       const user = data && data.user;
       if (!user) return showGuest();
 
+      state.account = user;
+      updateCoins(user.coins);
+
       const name = user.name || user.email || 'User';
       const initial = name.trim().charAt(0).toUpperCase() || 'U';
       box.innerHTML =
-        '<span class="user-chip" title="' + esc(user.email || name) + '">' +
+        '<span class="user-chip" title="' + esc((user.planName || 'Free') + ' plan · ' + (user.email || name)) + '">' +
           '<span class="user-avatar">' + esc(initial) + '</span>' +
           '<span class="user-name">' + esc(name) + '</span>' +
         '</span>' +
@@ -1436,12 +1449,16 @@
     const response = await fetch(apiBase + '/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(Object.assign({ autoFix: true }, payload)),
       signal: controller.signal,
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || 'Server error ' + response.status);
+      if (data.coins != null) updateCoins(data.coins);
+      const err = new Error(data.error || 'Server error ' + response.status);
+      err.needAuth = !!data.needAuth;
+      err.needCoins = !!data.needCoins;
+      throw err;
     }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -1461,6 +1478,10 @@
             content += piece;
             if (onToken) onToken(content, piece);
           }
+        } else if (item.event === 'meta') {
+          if (item.data && item.data.coins != null) updateCoins(item.data.coins);
+        } else if (item.event === 'coins') {
+          if (item.data && item.data.coins != null) updateCoins(item.data.coins);
         } else if (item.event === 'error') {
           throw new Error((item.data && item.data.message) || 'Gemini error');
         } else if (item.event === 'done') {
@@ -1479,6 +1500,19 @@
     if (!state.settings || !state.settings.configured) {
       toast('Pehle Google AI Studio API key add karein.', 'err');
       openSettings();
+      return;
+    }
+    if (!state.account) {
+      toast('AI chat ke liye free account banao — 20 coins milenge.', 'err');
+      try { window.open('/login', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
+      return;
+    }
+    const needCoins = state.mode === 'build'
+      ? Number(state.account.buildCost || 2)
+      : Number(state.account.chatCost || 1);
+    if (Number(state.account.coins || 0) < needCoins) {
+      toast('Coins khatam — plan renew karke coins add karo.', 'err');
+      try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
       return;
     }
 
@@ -1548,7 +1582,11 @@
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || 'Server error ' + response.status);
+        if (data.coins != null) updateCoins(data.coins);
+        const err = new Error(data.error || 'Server error ' + response.status);
+        err.needAuth = !!data.needAuth;
+        err.needCoins = !!data.needCoins;
+        throw err;
       }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -1566,6 +1604,10 @@
               assistant.content += piece;
               if (!raf) raf = requestAnimationFrame(paint);
             }
+          } else if (item.event === 'meta') {
+            if (item.data && item.data.coins != null) updateCoins(item.data.coins);
+          } else if (item.event === 'coins') {
+            if (item.data && item.data.coins != null) updateCoins(item.data.coins);
           } else if (item.event === 'error') {
             assistant.error = true;
             assistant.content += (assistant.content ? '\n\n' : '') + '⚠ ' + (item.data.message || 'Unknown error');
@@ -1582,6 +1624,8 @@
       } else {
         assistant.error = true;
         assistant.content += (assistant.content ? '\n\n' : '') + '⚠ ' + err.message;
+        if (err.needAuth) toast('Login karo — 20 free coins milenge.', 'err');
+        if (err.needCoins) toast('Coins khatam — plan renew karo.', 'err');
       }
     } finally {
       clearInterval(ticker);

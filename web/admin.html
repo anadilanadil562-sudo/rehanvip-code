@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#070b18" />
+<title>Admin · REHANVIP CODE</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%233b6bf5'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='monospace' font-size='34' fill='white'%3ER%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="home.css?v=1" />
+<link rel="stylesheet" href="admin.css?v=1" />
+</head>
+<body>
+
+<header class="admin-top">
+  <a class="brand" href="/" aria-label="REHANVIP CODE home">
+    <span class="logo">R</span>
+    <span class="brand-text">
+      <strong>REHANVIP <em>CODE</em></strong>
+      <small>Admin panel</small>
+    </span>
+  </a>
+  <div class="admin-top-actions">
+    <a class="btn ghost small" href="/">Home</a>
+    <a class="btn ghost small" href="/app">Studio</a>
+  </div>
+</header>
+
+<main class="admin-main">
+  <section class="admin-head">
+    <span class="pill"><span class="status-light" aria-hidden="true"></span> Admin only</span>
+    <h1>Payments &amp; plan activation</h1>
+    <p>UPI UTR check karo, phir ek click me plan + coins activate karo. Ye page public nahi hai.</p>
+  </section>
+
+  <section class="token-card" id="tokenCard">
+    <label for="tokenInput">Admin token</label>
+    <div class="token-row">
+      <input id="tokenInput" type="password" autocomplete="off" placeholder="ADMIN_TOKEN" />
+      <button class="btn primary" id="loadBtn" type="button">Load payments</button>
+    </div>
+    <p class="hint">Token Render → Environment me <code>ADMIN_TOKEN</code> se set hota hai.</p>
+    <p class="status-msg" id="statusMsg" role="status" hidden></p>
+  </section>
+
+  <section class="panel" id="panel" hidden>
+    <div class="panel-bar">
+      <strong id="pendingCount">0 pending</strong>
+      <div class="panel-bar-actions">
+        <button class="btn ghost small" id="refreshBtn" type="button">↻ Refresh</button>
+        <button class="btn ghost small" id="logoutBtn" type="button">Lock</button>
+      </div>
+    </div>
+    <div class="claims" id="claims"></div>
+    <p class="empty" id="empty" hidden>Koi payment claim nahi hai abhi.</p>
+  </section>
+</main>
+
+<footer class="admin-foot">
+  <span>© 2026 REHANVIP CODE</span>
+  <span>UPI: <code>mddilmohamad01@ybl</code></span>
+</footer>
+
+<script src="admin.js?v=1"></script>
+</body>
+</html>

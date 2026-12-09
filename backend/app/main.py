@@ -36,10 +36,13 @@ WEB_DIR = ROOT / "web"
 DATA_DIR = ROOT / "data"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 USERS_FILE = DATA_DIR / "users.json"
+PAYMENTS_FILE = DATA_DIR / "payments.json"
 SECRET_FILE = DATA_DIR / "secret.key"
+ADMIN_TOKEN_FILE = DATA_DIR / "admin-token.txt"
 SESSION_COOKIE = "rv_session"
 SESSION_TTL = 30 * 24 * 3600
 _users_lock = threading.Lock()
+_payments_lock = threading.Lock()
 
 PORT = int(os.environ.get("PORT", "8000"))
 HOST = os.environ.get("HOST", "127.0.0.1")
@@ -95,6 +98,22 @@ MODELS = [
 ]
 MODEL_IDS = {m["id"] for m in MODELS}
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
+# Coin-based plans. Free = monthly refill, paid = coins added on activation.
+CHAT_COIN_COST = 1
+BUILD_COIN_COST = 2
+FREE_REFRESH_SECONDS = 30 * 24 * 3600
+DAY = 24 * 3600
+
+PLANS = {
+    "free": {"id": "free", "name": "Free", "price": 0, "months": 0, "coins": 20, "label": "monthly"},
+    "starter": {"id": "starter", "name": "Starter", "price": 199, "months": 1, "coins": 300, "label": "1 month"},
+    "pro": {"id": "pro", "name": "Pro", "price": 399, "months": 3, "coins": 1200, "label": "3 months"},
+    "max": {"id": "max", "name": "Max", "price": 799, "months": 6, "coins": 3000, "label": "6 months"},
+    "annual": {"id": "annual", "name": "Annual", "price": 1199, "months": 12, "coins": 8000, "label": "12 months"},
+}
+PAID_PLANS = {k: v for k, v in PLANS.items() if v["price"] > 0}
+FREE_PLAN = PLANS["free"]
 
 # In-memory preview store: lets the UI open a generated project in a real
 # browser tab where relative links (about.html, style.css, app.js) work.
@@ -661,8 +680,138 @@ def read_session(token: str) -> str | None:
         return None
 
 
+def normalize_user(user: dict) -> dict:
+    """Keep plan/coins fields sane and refresh the free monthly grant."""
+    now = int(time.time())
+    plan_id = str(user.get("plan") or "free")
+    if plan_id not in PLANS:
+        plan_id = "free"
+
+    expires = int(user.get("planExpires") or 0)
+    if plan_id != "free" and expires and expires <= now:
+        plan_id = "free"
+        expires = 0
+        user["planExpires"] = 0
+        user["lastFreeGrant"] = now
+        user["coins"] = FREE_PLAN["coins"]
+
+    if plan_id == "free":
+        last = int(user.get("lastFreeGrant") or 0)
+        if last <= 0 or now - last >= FREE_REFRESH_SECONDS:
+            user["coins"] = FREE_PLAN["coins"]
+            user["lastFreeGrant"] = now
+
+    user["plan"] = plan_id
+    try:
+        user["coins"] = max(0, int(user.get("coins") or 0))
+    except (TypeError, ValueError):
+        user["coins"] = 0
+    if expires:
+        user["planExpires"] = expires
+    return user
+
+
 def public_user(user: dict) -> dict:
-    return {"name": user.get("name") or user.get("email", "").split("@")[0], "email": user.get("email", "")}
+    plan_id = user.get("plan") if user.get("plan") in PLANS else "free"
+    plan = PLANS[plan_id]
+    return {
+        "name": user.get("name") or user.get("email", "").split("@")[0],
+        "email": user.get("email", ""),
+        "plan": plan_id,
+        "planName": plan["name"],
+        "coins": int(user.get("coins") or 0),
+        "planExpires": int(user.get("planExpires") or 0) or None,
+        "chatCost": CHAT_COIN_COST,
+        "buildCost": BUILD_COIN_COST,
+    }
+
+
+def mutate_user(email: str, mutator):
+    """Atomically read → mutate → write one account. Returns mutator's result."""
+    with _users_lock:
+        users = _read_json_file(USERS_FILE, {})
+        user = users.get(email) if isinstance(users, dict) else None
+        if not isinstance(user, dict):
+            return None
+        normalize_user(user)
+        result = mutator(user)
+        normalize_user(user)
+        _write_private_json(USERS_FILE, users)
+        return result
+
+
+def spend_coins(email: str, amount: int):
+    if amount <= 0:
+        return {"ok": True, "coins": 0}
+
+    def mutator(user):
+        coins = int(user.get("coins") or 0)
+        if coins < amount:
+            return {"ok": False, "coins": coins}
+        user["coins"] = coins - amount
+        return {"ok": True, "coins": coins - amount}
+
+    return mutate_user(email, mutator)
+
+
+def add_coins(email: str, amount: int) -> int:
+    def mutator(user):
+        user["coins"] = int(user.get("coins") or 0) + max(0, amount)
+        return int(user["coins"])
+
+    return mutate_user(email, mutator) or 0
+
+
+def load_payments() -> dict:
+    with _payments_lock:
+        data = _read_json_file(PAYMENTS_FILE, {})
+        return data if isinstance(data, dict) else {}
+
+
+def save_payments(payments: dict) -> None:
+    with _payments_lock:
+        _write_private_json(PAYMENTS_FILE, payments)
+
+
+def activate_plan(email: str, plan_id: str):
+    plan = PLANS.get(plan_id)
+    if not plan or plan["price"] <= 0:
+        return None
+    now = int(time.time())
+
+    def mutator(user):
+        normalize_user(user)
+        current_plan = user.get("plan") or "free"
+        current_expiry = int(user.get("planExpires") or 0)
+        base = current_expiry if current_plan == plan_id and current_expiry > now else now
+        user["plan"] = plan_id
+        user["planExpires"] = base + plan["months"] * 30 * DAY
+        user["coins"] = int(user.get("coins") or 0) + plan["coins"]
+        user["planSince"] = now
+        return public_user(user)
+
+    return mutate_user(email, mutator)
+
+
+def admin_token() -> str:
+    env = os.environ.get("ADMIN_TOKEN", "").strip()
+    if env:
+        return env
+    try:
+        token = ADMIN_TOKEN_FILE.read_text("utf-8").strip()
+        if token:
+            return token
+    except OSError:
+        pass
+    token = secrets.token_urlsafe(18)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    ADMIN_TOKEN_FILE.write_text(token, "utf-8")
+    try:
+        os.chmod(ADMIN_TOKEN_FILE, 0o600)
+    except OSError:
+        pass
+    print(f"[admin] token generated: {token}", flush=True)
+    return token
 
 
 # --------------------------------------------------------------------------- #
@@ -881,15 +1030,33 @@ class Handler(BaseHTTPRequestHandler):
                 jar[key] = value
         return jar
 
-    def _current_user(self) -> dict | None:
+    def _current_email(self) -> str | None:
         token = self._cookies().get(SESSION_COOKIE)
         if not token:
             return None
-        email = read_session(token)
+        return read_session(token)
+
+    def _current_account(self) -> dict | None:
+        email = self._current_email()
         if not email:
             return None
         user = load_users().get(email)
-        return public_user(user) if user else None
+        if not isinstance(user, dict):
+            return None
+        return normalize_user(user)
+
+    def _current_user(self) -> dict | None:
+        account = self._current_account()
+        return public_user(account) if account else None
+
+    def _require_admin(self) -> bool:
+        supplied = (self.headers.get("X-Admin-Token") or "").strip()
+        if not supplied:
+            return False
+        try:
+            return hmac.compare_digest(supplied, admin_token())
+        except Exception:
+            return False
 
     def _session_header(self, email: str) -> tuple[str, str]:
         value = f"{SESSION_COOKIE}={make_session(email)}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL}"
@@ -1010,8 +1177,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, public_settings())
         if path == "/api/auth/me":
             return self._send_json(200, {"user": self._current_user()})
+        if path == "/api/plans":
+            return self._send_json(200, {"plans": list(PLANS.values()), "chatCost": CHAT_COIN_COST, "buildCost": BUILD_COIN_COST})
+        if path == "/api/admin/payments":
+            if not self._require_admin():
+                return self._send_json(401, {"error": "Admin token galat hai."})
+            payments = load_payments()
+            items = [dict(item, id=pid) for pid, item in payments.items() if isinstance(item, dict)]
+            items.sort(key=lambda item: int(item.get("created") or 0), reverse=True)
+            pending = sum(1 for item in items if item.get("status") == "pending")
+            return self._send_json(200, {"payments": items[:100], "pending": pending})
         if path in ("/login", "/login/", "/signup", "/signup/"):
             return self._serve_file("login.html")
+        if path in ("/admin", "/admin/"):
+            return self._serve_file("admin.html")
         if path in ("/", "/home", "/home/"):
             return self._serve_file("home.html")
         if path in ("/app", "/app/", "/studio", "/studio/"):
@@ -1082,17 +1261,23 @@ class Handler(BaseHTTPRequestHandler):
                 if not 2 <= len(name) <= 40:
                     name = email.split("@")[0][:40]
                 salt, digest = hash_password(password)
-                users[email] = {
+                users[email] = normalize_user({
                     "name": name,
                     "email": email,
                     "salt": salt,
                     "hash": digest,
                     "created": int(time.time()),
-                }
+                    "plan": "free",
+                    "coins": FREE_PLAN["coins"],
+                    "lastFreeGrant": int(time.time()),
+                })
                 save_users(users)
                 user = public_user(users[email])
                 return self._send_json(200, {"ok": True, "user": user}, [self._session_header(email)])
             user = users.get(email)
+            if user:
+                normalize_user(user)
+                save_users(users)
             if not user or not verify_password(password, str(user.get("salt") or ""), str(user.get("hash") or "")):
                 time.sleep(0.25)
                 return self._send_json(401, {"error": "Email ya password galat hai."})
@@ -1100,6 +1285,62 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/auth/logout":
             return self._send_json(200, {"ok": True}, [self._logout_header()])
+
+        if path == "/api/payment/claim":
+            account = self._current_account()
+            if not account:
+                return self._send_json(401, {"error": "Claim karne ke liye login karein.", "needAuth": True})
+            plan_id = str(body.get("plan") or "").strip().lower()
+            plan = PAID_PLANS.get(plan_id)
+            if not plan:
+                return self._send_json(400, {"error": "Ye plan nahi mila."})
+            utr = re.sub(r"\s+", "", str(body.get("utr") or ""))
+            if not re.fullmatch(r"[0-9]{12}", utr):
+                return self._send_json(400, {"error": "12-digit UPI UTR / transaction ID daalein."})
+            email = account["email"]
+            payments = load_payments()
+            for existing in payments.values():
+                if isinstance(existing, dict) and existing.get("utr") == utr and existing.get("status") != "rejected":
+                    return self._send_json(409, {"error": "Ye UTR pehle submit ho chuka hai."})
+            pid = secrets.token_hex(6)
+            claim = {
+                "email": email,
+                "name": account.get("name") or email.split("@")[0],
+                "plan": plan_id,
+                "planName": plan["name"],
+                "amount": plan["price"],
+                "coins": plan["coins"],
+                "utr": utr,
+                "status": "pending",
+                "created": int(time.time()),
+            }
+            payments[pid] = claim
+            save_payments(payments)
+            return self._send_json(200, {"ok": True, "id": pid, "claim": dict(claim, id=pid)})
+
+        if path in ("/api/admin/approve", "/api/admin/reject"):
+            if not self._require_admin():
+                return self._send_json(401, {"error": "Admin token galat hai."})
+            pid = str(body.get("id") or "").strip()
+            payments = load_payments()
+            claim = payments.get(pid)
+            if not isinstance(claim, dict):
+                return self._send_json(404, {"error": "Claim nahi mila."})
+            if claim.get("status") != "pending":
+                return self._send_json(409, {"error": "Ye claim already " + str(claim.get("status")) + " hai."})
+            user = None
+            if path.endswith("approve"):
+                user = activate_plan(str(claim.get("email") or ""), str(claim.get("plan") or ""))
+                if user is None:
+                    return self._send_json(404, {"error": "User ya plan nahi mila."})
+                claim["status"] = "approved"
+                claim["approvedAt"] = int(time.time())
+            else:
+                claim["status"] = "rejected"
+                claim["rejectedAt"] = int(time.time())
+            payments[pid] = claim
+            save_payments(payments)
+            return self._send_json(200, {"ok": True, "claim": dict(claim, id=pid), "user": user})
 
         if path == "/api/settings/test":
             key = active_api_key()
@@ -1124,11 +1365,42 @@ class Handler(BaseHTTPRequestHandler):
             if model not in MODEL_IDS:
                 return self._send_json(400, {"error": "Unknown model"})
             mode = "build" if body.get("mode") == "build" else "chat"
+            auto_fix = bool(body.get("autoFix"))
             history = body.get("history") if isinstance(body.get("history"), list) else []
             files = body.get("files") if isinstance(body.get("files"), list) else []
 
+            email = self._current_email()
+            account = self._current_account()
+            if not email or not account:
+                return self._send_json(401, {
+                    "error": "AI chat ke liye free account banao — signup par 20 coins milte hain. Login: /login",
+                    "needAuth": True,
+                })
+
+            cost = 0 if auto_fix else (BUILD_COIN_COST if mode == "build" else CHAT_COIN_COST)
+            balance = int(account.get("coins") or 0)
+            if cost and balance < cost:
+                return self._send_json(402, {
+                    "error": f"Coins khatam — sirf {balance} bache hain. Plan renew karke coins add karo.",
+                    "needCoins": True,
+                    "coins": balance,
+                    "cost": cost,
+                })
+            if cost:
+                spent = spend_coins(email, cost)
+                if not isinstance(spent, dict) or not spent.get("ok"):
+                    return self._send_json(402, {
+                        "error": "Coins khatam — plan renew karke coins add karo.",
+                        "needCoins": True,
+                        "coins": int((spent or {}).get("coins") or 0) if isinstance(spent, dict) else 0,
+                        "cost": cost,
+                    })
+                balance = int(spent.get("coins") or 0)
+
             self._sse_start()
-            if not self._sse("meta", {"model": model, "mode": mode}):
+            if not self._sse("meta", {"model": model, "mode": mode, "coins": balance, "cost": cost}):
+                if cost:
+                    add_coins(email, cost)
                 return
             started = time.time()
             chars = 0
@@ -1140,8 +1412,14 @@ class Handler(BaseHTTPRequestHandler):
                     if not self._sse(event, data):
                         return
             except GeminiError as exc:
+                if cost and chars == 0:
+                    balance = add_coins(email, cost)
+                    self._sse("coins", {"coins": balance, "refund": cost})
                 self._sse("error", {"message": str(exc), "status": exc.status})
             except Exception as exc:  # unexpected
+                if cost and chars == 0:
+                    balance = add_coins(email, cost)
+                    self._sse("coins", {"coins": balance, "refund": cost})
                 self._sse("error", {"message": f"Server error: {exc}"})
             if os.environ.get("VERBOSE"):
                 print(f"chat done model={model} chars={chars} seconds={time.time() - started:.1f}", flush=True)

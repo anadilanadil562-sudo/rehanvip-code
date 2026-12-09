@@ -840,3 +840,85 @@ body.pay-open { overflow: hidden; }
   .pay-card { padding: 22px 18px 18px; }
   .qr-box { width: 190px; height: 190px; }
 }
+
+/* ---------- free plan strip ---------- */
+.free-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+  padding: 20px 22px;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  border-radius: 16px;
+  background:
+    radial-gradient(420px 140px at 0% 0%, rgba(34, 197, 94, 0.14), transparent 70%),
+    linear-gradient(180deg, rgba(16, 31, 28, 0.75), rgba(9, 16, 24, 0.92));
+}
+.free-main h3 { margin: 6px 0 4px; font-size: 20px; letter-spacing: -0.02em; }
+.free-main p { margin: 0; font-size: 13px; color: var(--muted); max-width: 46rem; }
+.free-badge {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.32);
+}
+
+/* ---------- payment modal: coins + claim ---------- */
+.pay-coins {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f7d774;
+}
+
+.claim-box {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(148, 170, 220, 0.04);
+}
+.claim-title { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: #dbe6ff; }
+.claim-guest { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.claim-guest a { color: #9db6ff; }
+.claim-box input {
+  width: 100%;
+  height: 42px;
+  margin-bottom: 9px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(4, 8, 18, 0.65);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  outline: none;
+}
+.claim-box input::placeholder { color: #6f80a4; letter-spacing: 0; }
+.claim-box input:focus {
+  border-color: rgba(124, 156, 255, 0.6);
+  box-shadow: 0 0 0 3px rgba(59, 107, 245, 0.16);
+}
+.claim-box .btn.block { height: 40px; font-size: 13px; }
+.claim-msg {
+  margin: 9px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b6c4e2;
+}
+.claim-msg.ok { color: #86efac; }
+.claim-msg.err { color: #fca5a5; }
+
+@media (max-width: 620px) {
+  .free-strip { padding: 18px; }
+  .free-strip .btn { width: 100%; }
+}

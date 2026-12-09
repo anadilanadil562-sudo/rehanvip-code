@@ -231,9 +231,18 @@
   <!-- Pricing -->
   <section class="section wrap" id="pricing">
     <div class="section-head">
-      <span class="eyebrow">Premium plans</span>
+      <span class="eyebrow">Coins + plans</span>
       <h2>Simple pricing, serious power</h2>
-      <p>Free studio hamesha rahega. Premium plans zyada builds, projects aur priority support dete hain.</p>
+      <p>Har chat par coins kate hain. Free plan har mahine 20 coins deta hai — premium plans zyada coins, zyada projects aur priority support.</p>
+    </div>
+
+    <div class="free-strip">
+      <div class="free-main">
+        <span class="free-badge">Free forever</span>
+        <h3>₹0 — 20 coins / month</h3>
+        <p>7 Gemini models, ZIP upload, live preview, auto-fix, deploy — sab included. Har mahine 20 coins free.</p>
+      </div>
+      <a class="btn ghost" href="/login">Create free account <span aria-hidden="true">→</span></a>
     </div>
 
     <div class="price-grid">
@@ -243,15 +252,15 @@
           <span class="plan-tag">1 month</span>
         </div>
         <div class="plan-price"><strong>₹199</strong><span>/ month</span></div>
-        <p class="plan-for">Shuru karne ke liye — personal aur commercial use.</p>
+        <p class="plan-for">Shuru karne ke liye — 300 coins har mahine.</p>
         <ul class="plan-list">
-          <li>50 AI builds / month</li>
+          <li><b>300 AI coins</b> / month</li>
           <li>10 active projects</li>
           <li>30 MB ZIP upload</li>
           <li>Live preview + auto-fix</li>
           <li>Standard support (48 hours)</li>
         </ul>
-        <button class="btn ghost block plan-btn" type="button" data-plan="Starter" data-price="199" data-period="1 month">Pay ₹199</button>
+        <button class="btn ghost block plan-btn" type="button" data-plan="Starter" data-plan-id="starter" data-price="199" data-coins="300" data-period="1 month">Pay ₹199</button>
       </article>
 
       <article class="plan">
@@ -263,13 +272,13 @@
         <p class="plan-for">Regular users ke liye — ₹133 / month, 33% saving.</p>
         <ul class="plan-list">
           <li>Everything in Starter</li>
-          <li><b>Unlimited</b> AI builds</li>
+          <li><b>1,200 AI coins</b> (3 months)</li>
           <li>30 active projects</li>
           <li>Auto-fix priority queue</li>
           <li>Priority support (24 hours)</li>
           <li>Commercial use license</li>
         </ul>
-        <button class="btn ghost block plan-btn" type="button" data-plan="Pro" data-price="399" data-period="3 months">Pay ₹399</button>
+        <button class="btn ghost block plan-btn" type="button" data-plan="Pro" data-plan-id="pro" data-price="399" data-coins="1200" data-period="3 months">Pay ₹399</button>
       </article>
 
       <article class="plan featured">
@@ -282,13 +291,13 @@
         <p class="plan-for">Power users ke liye — ₹133 / month, 33% saving.</p>
         <ul class="plan-list">
           <li>Everything in Pro</li>
-          <li><b>Unlimited</b> projects</li>
+          <li><b>3,000 AI coins</b> (6 months)</li>
+          <li>Unlimited projects</li>
           <li>Faster AI queue</li>
-          <li>Weekly project backups</li>
-          <li>Early access to new features</li>
+          <li>Weekly backups + early access</li>
           <li>Priority support (12 hours)</li>
         </ul>
-        <button class="btn primary block plan-btn" type="button" data-plan="Max" data-price="799" data-period="6 months">Pay ₹799</button>
+        <button class="btn primary block plan-btn" type="button" data-plan="Max" data-plan-id="max" data-price="799" data-coins="3000" data-period="6 months">Pay ₹799</button>
       </article>
 
       <article class="plan">
@@ -301,19 +310,20 @@
         <p class="plan-for">Best value — ₹100 / month, 50% saving.</p>
         <ul class="plan-list">
           <li>Everything in Max</li>
+          <li><b>8,000 AI coins</b> (12 months)</li>
           <li>Dedicated support (6 hours)</li>
           <li>Custom domain setup help</li>
-          <li>Daily backups</li>
-          <li>Early access + roadmap input</li>
+          <li>Daily backups + roadmap input</li>
           <li>Full commercial license</li>
         </ul>
-        <button class="btn ghost block plan-btn" type="button" data-plan="Annual" data-price="1199" data-period="12 months">Pay ₹1199</button>
+        <button class="btn ghost block plan-btn" type="button" data-plan="Annual" data-plan-id="annual" data-price="1199" data-coins="8000" data-period="12 months">Pay ₹1199</button>
       </article>
     </div>
 
     <p class="price-note">
-      Sab plans me payment ke baad <b>10 minute</b> ke andar activation. Login optional hai —
-      <a href="/login">account banayein</a> taaki plan aur projects save rahein.
+      <b>1 coin = 1 chat message</b> · build mode = 2 coins · auto-fix free.
+      Payment ke baad UTR submit karo — verify hote hi plan + coins automatically add ho jayenge.
+      <a href="/login">Free account</a> par 20 coins milte hain.
     </p>
   </section>
 
@@ -326,7 +336,15 @@
     <div class="faq">
       <details open>
         <summary>Is it really free?</summary>
-        <p>Yes. The studio is open source and runs on free tiers. You only need your own Google AI Studio API key for the Gemini models.</p>
+        <p>Yes — free account par har mahine <b>20 coins</b> milte hain. 1 chat = 1 coin, build mode = 2 coins. Zyada usage ke liye premium plans coins ke saath aate hain.</p>
+      </details>
+      <details>
+        <summary>How do coins work?</summary>
+        <p>Har AI chat message 1 coin leta hai, build mode 2 coins, aur auto-fix free hai. Coins account me save rehte hain; free plan har 30 din me 20 coins refresh karta hai.</p>
+      </details>
+      <details>
+        <summary>Payment ke baad plan kaise activate hota hai?</summary>
+        <p>UPI payment ke baad 12-digit UTR payment window me submit karo. Admin verify karke approve karta hai — usi waqt plan aur coins automatically add ho jate hain.</p>
       </details>
       <details>
         <summary>Do I need to know how to code?</summary>
@@ -380,6 +398,7 @@
     <span class="eyebrow">UPI payment</span>
     <h3 id="payTitle">Starter plan</h3>
     <div class="pay-price"><strong id="payAmount">₹199</strong><span id="payPeriod">/ 1 month</span></div>
+    <p class="pay-coins" id="payCoins">300 AI coins add honge</p>
 
     <div class="qr-shell">
       <div class="qr-box" id="qrBox" aria-label="UPI QR code"></div>
@@ -394,9 +413,21 @@
 
     <a class="btn primary block" id="upiLaunch" href="#">Pay in UPI app <span aria-hidden="true">→</span></a>
 
+    <div class="claim-box">
+      <p class="claim-title">Payment ho gaya? Plan activate karo</p>
+      <p class="claim-guest" id="claimGuest" hidden>
+        Pehle <a href="/login">login / free account</a> banao, phir 12-digit UTR submit karo.
+      </p>
+      <form id="claimForm" hidden>
+        <input id="utrInput" type="text" inputmode="numeric" autocomplete="off" maxlength="12"
+               placeholder="12-digit UPI UTR / Transaction ID" required />
+        <button type="submit" class="btn ghost block" id="claimBtn">Submit claim</button>
+      </form>
+      <p class="claim-msg" id="claimMsg" role="status" hidden></p>
+    </div>
+
     <p class="pay-note">
-      Payment ke baad screenshot bhejein — plan 10 minute me activate ho jayega.
-      Login optional hai; account banaoge to plan save rahega.
+      Coins plan activate hote hi add ho jayenge. Auto-fix free hai; sirf chat/build coins lete hain.
     </p>
   </div>
 </div>
