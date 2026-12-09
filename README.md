@@ -101,6 +101,26 @@ Free Render services sleep after ~15 minutes without traffic and take ~1 minute 
 Sleeping **also wipes `data/`**, which logs everyone out and deletes accounts. `keepalive.sh` pings
 the Render URL every 10 minutes to keep the free instance awake while the local device is running.
 
+### Free permanent accounts (no paid disk)
+
+Render's free disk is ephemeral, so accounts, coins and payments are mirrored to a **private
+GitHub data repo** instead of a paid disk. The backend pulls `users.json` + `payments.json` on
+boot and pushes them after every change (debounced), so a redeploy or sleep/wake restores
+everything.
+
+1. Create a **private** repo, e.g. `your-name/rehanvip-code-data`.
+2. Add these env vars to the Render service:
+
+| Variable | Meaning |
+| --- | --- |
+| `DATA_REPO` | `owner/private-repo` (e.g. `anadilanadil562-sudo/rehanvip-code-data`) |
+| `DATA_REPO_TOKEN` | GitHub token with `repo` scope (or a fine-grained token limited to that one repo) |
+| `DATA_REPO_BRANCH` | optional, defaults to `main` |
+
+Leave `DATA_REPO` unset for local use — `data/` then stays the source of truth. The data repo
+stays private and only holds `users.json` + `payments.json` (PBKDF2 password hashes, never plain
+passwords). If you'd rather use a paid persistent disk, mount it at `/app/data` and skip this.
+
 Optional environment variables:
 
 | Variable | Default | Meaning |
@@ -110,12 +130,9 @@ Optional environment variables:
 | `GEMINI_API_KEY` | – | Use a key from env instead of the Settings screen |
 | `ADMIN_TOKEN` | generated file | Password for `/admin` (payment approval panel) |
 | `SESSION_SECRET` | `data/secret.key` | Stable cookie signing key (32+ chars) so sessions survive a redeploy |
-
-`data/` (accounts, coins, payments, admin token) is **ephemeral on Render** — a redeploy resets
-it, and a free instance also loses it whenever it sleeps. `keepalive.sh` prevents sleeping, but
-accounts are still lost on every deploy. `SESSION_SECRET` keeps existing cookies valid across
-redeploys **only if `users.json` also survives**. For truly permanent accounts add a Render
-persistent disk mounted at `/app/data` (paid), or move users to an external database.
+| `DATA_REPO` | – | `owner/private-repo` for free permanent state |
+| `DATA_REPO_TOKEN` | – | GitHub token used to read/write the data repo |
+| `DATA_REPO_BRANCH` | `main` | Branch of the data repo |
 
 ## 2. Add your Google AI Studio key
 

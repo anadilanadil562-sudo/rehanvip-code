@@ -39,6 +39,9 @@ USERS_FILE = DATA_DIR / "users.json"
 PAYMENTS_FILE = DATA_DIR / "payments.json"
 SECRET_FILE = DATA_DIR / "secret.key"
 ADMIN_TOKEN_FILE = DATA_DIR / "admin-token.txt"
+# Files that hold real user state. On free hosts these are mirrored to a private
+# GitHub data repo so accounts/coins survive redeploys and sleep/wake cycles.
+SYNC_FILES = {"users.json", "payments.json"}
 SESSION_COOKIE = "rv_session"
 SESSION_TTL = 30 * 24 * 3600
 _users_lock = threading.Lock()
@@ -628,7 +631,7 @@ def _read_json_file(path: Path, default):
         return default
 
 
-def _write_private_json(path: Path, data) -> None:
+def _write_private_json(path: Path, data, sync: bool = True) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, indent=2), "utf-8")
@@ -637,6 +640,156 @@ def _write_private_json(path: Path, data) -> None:
     except OSError:
         pass
     tmp.replace(path)
+    if sync and path.name in SYNC_FILES:
+        _schedule_sync(path.name)
+
+
+# --------------------------------------------------------------------------- #
+# Free-tier persistence: mirror users/payments to a PRIVATE GitHub data repo.
+#
+# Render's free disk is wiped on every redeploy and sleep/wake cycle. Set
+#   DATA_REPO=owner/private-repo
+#   DATA_REPO_TOKEN=<github token with repo scope>
+# and users.json + payments.json are pulled back on boot and pushed after every
+# change. Leave DATA_REPO unset for local-only use (data/ stays authoritative).
+# --------------------------------------------------------------------------- #
+
+DATA_REPO = os.environ.get("DATA_REPO", "").strip().strip("/")
+DATA_REPO_TOKEN = (os.environ.get("DATA_REPO_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+DATA_REPO_BRANCH = os.environ.get("DATA_REPO_BRANCH", "main").strip().strip("/") or "main"
+
+_sync_lock = threading.Lock()
+_sync_queue: set[str] = set()
+_sync_event = threading.Event()
+_sync_worker: threading.Thread | None = None
+
+
+def sync_enabled() -> bool:
+    return bool(DATA_REPO and DATA_REPO_TOKEN and "/" in DATA_REPO)
+
+
+def _github(method: str, path: str, payload: dict | None = None):
+    url = "https://api.github.com/repos/" + DATA_REPO + path
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = request.Request(
+        url,
+        data=data,
+        headers={
+            "Authorization": "Bearer " + DATA_REPO_TOKEN,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "RehanVipCode/1.0",
+        },
+        method=method,
+    )
+    try:
+        with request.urlopen(req, timeout=20, context=ssl.create_default_context()) as response:
+            raw = response.read()
+            return response.status, (json.loads(raw) if raw else None)
+    except error.HTTPError as exc:
+        raw = exc.read()
+        try:
+            body = json.loads(raw) if raw else None
+        except Exception:
+            body = None
+        return exc.code, body
+    except Exception:
+        return 0, None
+
+
+def _repo_get(name: str):
+    """Return (text, sha) for a file in the data repo; (None, sha?) if absent."""
+    status, body = _github("GET", "/contents/" + quote(name) + "?ref=" + quote(DATA_REPO_BRANCH, safe=""))
+    if status == 200 and isinstance(body, dict):
+        content = body.get("content")
+        if content:
+            try:
+                return base64.b64decode(content).decode("utf-8"), body.get("sha")
+            except Exception:
+                return None, body.get("sha")
+        return "", body.get("sha")
+    sha = body.get("sha") if isinstance(body, dict) else None
+    return None, sha
+
+
+def _repo_put(name: str, text: str, sha: str | None = None) -> bool:
+    payload = {
+        "message": "chore(data): update " + name,
+        "branch": DATA_REPO_BRANCH,
+        "content": base64.b64encode(text.encode("utf-8")).decode("ascii"),
+    }
+    if sha:
+        payload["sha"] = sha
+    status, _ = _github("PUT", "/contents/" + quote(name), payload)
+    if status in (200, 201):
+        return True
+    if status in (409, 422):
+        # Stale/absent sha (remote changed or file already exists): retry with
+        # a fresh sha, once.
+        _remote, fresh = _repo_get(name)
+        if fresh and fresh != sha:
+            payload["sha"] = fresh
+            status, _ = _github("PUT", "/contents/" + quote(name), payload)
+            return status in (200, 201)
+    return False
+
+
+def sync_pull() -> None:
+    """Restore users/payments from the private data repo on boot."""
+    if not sync_enabled():
+        return
+    restored = []
+    for name in sorted(SYNC_FILES):
+        text, _sha = _repo_get(name)
+        if text is None:
+            continue
+        try:
+            payload = json.loads(text)
+        except Exception:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        try:
+            _write_private_json(DATA_DIR / name, payload, sync=False)
+            restored.append(name)
+        except OSError:
+            pass
+    if restored:
+        print("[sync] restored from " + DATA_REPO + ": " + ", ".join(restored), flush=True)
+
+
+def _sync_loop() -> None:
+    while True:
+        _sync_event.wait()
+        time.sleep(2.0)  # debounce bursts of writes into one commit
+        with _sync_lock:
+            _sync_event.clear()
+            names = sorted(_sync_queue)
+            _sync_queue.clear()
+        for name in names:
+            try:
+                text = (DATA_DIR / name).read_text("utf-8")
+            except OSError:
+                continue
+            for _attempt in range(3):
+                remote, sha = _repo_get(name)
+                if remote == text:
+                    break
+                if _repo_put(name, text, sha):
+                    break
+                time.sleep(1.5)
+
+
+def _schedule_sync(name: str) -> None:
+    if not sync_enabled():
+        return
+    global _sync_worker
+    with _sync_lock:
+        _sync_queue.add(name)
+        if _sync_worker is None or not _sync_worker.is_alive():
+            _sync_worker = threading.Thread(target=_sync_loop, name="data-sync", daemon=True)
+            _sync_worker.start()
+    _sync_event.set()
 
 
 def load_users() -> dict:
@@ -1251,6 +1404,8 @@ class Handler(BaseHTTPRequestHandler):
                 "provider": "Google AI Studio",
                 "configured": bool(active_api_key()),
                 "models": len(MODELS),
+                "sync": sync_enabled(),
+                "dataRepo": DATA_REPO or None,
             })
         if path == "/api/models":
             return self._send_json(200, {
@@ -1684,12 +1839,17 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    sync_pull()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     shown = "127.0.0.1" if HOST in ("0.0.0.0", "::") else HOST
     print(f"REHANVIP CODE running → http://{shown}:{PORT}", flush=True)
     print(f"Web root: {WEB_DIR}", flush=True)
     print(f"API key configured: {'yes' if active_api_key() else 'no (add it in Settings)'}", flush=True)
+    if sync_enabled():
+        print(f"State sync: ON → {DATA_REPO} ({DATA_REPO_BRANCH})", flush=True)
+    else:
+        print("State sync: off (set DATA_REPO + DATA_REPO_TOKEN to persist accounts)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

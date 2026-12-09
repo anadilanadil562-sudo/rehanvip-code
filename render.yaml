@@ -13,5 +13,9 @@ services:
         sync: false
       - key: SESSION_SECRET
         sync: false
+      - key: DATA_REPO
+        value: anadilanadil562-sudo/rehanvip-code-data
+      - key: DATA_REPO_TOKEN
+        sync: false
       - key: HOST
         value: 0.0.0.0
