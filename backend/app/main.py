@@ -103,6 +103,8 @@ DEFAULT_MODEL = "gemini-3.5-flash-lite"
 CHAT_COIN_COST = 1
 BUILD_COIN_COST = 2
 FREE_REFRESH_SECONDS = 30 * 24 * 3600
+DAILY_COINS = 100
+DAILY_DAYS = 7
 DAY = 24 * 3600
 
 PLANS = {
@@ -680,6 +682,29 @@ def read_session(token: str) -> str | None:
         return None
 
 
+def _today_ist() -> str:
+    """Calendar date in IST (UTC+5:30) so the daily reset matches users."""
+    return time.strftime("%Y-%m-%d", time.gmtime(time.time() + 5 * 3600 + 1800))
+
+
+def apply_daily_bonus(user: dict) -> int:
+    """Grant 100 coins once per IST day for the first 7 login days."""
+    today = _today_ist()
+    if user.get("dailyLast") == today:
+        return 0
+    try:
+        day = int(user.get("dailyDay") or 0)
+    except (TypeError, ValueError):
+        day = 0
+    if day >= DAILY_DAYS:
+        return 0
+    user["dailyDay"] = day + 1
+    user["dailyLast"] = today
+    user["coins"] = int(user.get("coins") or 0) + DAILY_COINS
+    user["dailyTotal"] = int(user.get("dailyTotal") or 0) + DAILY_COINS
+    return DAILY_COINS
+
+
 def normalize_user(user: dict) -> dict:
     """Keep plan/coins fields sane and refresh the free monthly grant."""
     now = int(time.time())
@@ -693,12 +718,12 @@ def normalize_user(user: dict) -> dict:
         expires = 0
         user["planExpires"] = 0
         user["lastFreeGrant"] = now
-        user["coins"] = FREE_PLAN["coins"]
+        user["coins"] = max(int(user.get("coins") or 0), FREE_PLAN["coins"])
 
     if plan_id == "free":
         last = int(user.get("lastFreeGrant") or 0)
         if last <= 0 or now - last >= FREE_REFRESH_SECONDS:
-            user["coins"] = FREE_PLAN["coins"]
+            user["coins"] = max(int(user.get("coins") or 0), FREE_PLAN["coins"])
             user["lastFreeGrant"] = now
 
     user["plan"] = plan_id
@@ -714,6 +739,11 @@ def normalize_user(user: dict) -> dict:
 def public_user(user: dict) -> dict:
     plan_id = user.get("plan") if user.get("plan") in PLANS else "free"
     plan = PLANS[plan_id]
+    try:
+        daily_day = max(0, int(user.get("dailyDay") or 0))
+    except (TypeError, ValueError):
+        daily_day = 0
+    daily_day = min(daily_day, DAILY_DAYS)
     return {
         "name": user.get("name") or user.get("email", "").split("@")[0],
         "email": user.get("email", ""),
@@ -723,6 +753,14 @@ def public_user(user: dict) -> dict:
         "planExpires": int(user.get("planExpires") or 0) or None,
         "chatCost": CHAT_COIN_COST,
         "buildCost": BUILD_COIN_COST,
+        "daily": {
+            "reward": DAILY_COINS,
+            "days": DAILY_DAYS,
+            "day": daily_day,
+            "remaining": max(0, DAILY_DAYS - daily_day),
+            "claimedToday": user.get("dailyLast") == _today_ist() or daily_day >= DAILY_DAYS,
+            "justClaimed": bool(user.get("_dailyGranted")),
+        },
     }
 
 
@@ -738,6 +776,19 @@ def mutate_user(email: str, mutator):
         normalize_user(user)
         _write_private_json(USERS_FILE, users)
         return result
+
+
+def refresh_account(email: str):
+    """Normalise an account, grant the daily login coins, and return a snapshot."""
+
+    def mutator(user):
+        normalize_user(user)
+        granted = apply_daily_bonus(user)
+        snapshot = dict(user)
+        snapshot["_dailyGranted"] = granted
+        return snapshot
+
+    return mutate_user(email, mutator)
 
 
 def spend_coins(email: str, amount: int):
@@ -1040,10 +1091,7 @@ class Handler(BaseHTTPRequestHandler):
         email = self._current_email()
         if not email:
             return None
-        user = load_users().get(email)
-        if not isinstance(user, dict):
-            return None
-        return normalize_user(user)
+        return refresh_account(email)
 
     def _current_user(self) -> dict | None:
         account = self._current_account()
@@ -1178,7 +1226,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/auth/me":
             return self._send_json(200, {"user": self._current_user()})
         if path == "/api/plans":
-            return self._send_json(200, {"plans": list(PLANS.values()), "chatCost": CHAT_COIN_COST, "buildCost": BUILD_COIN_COST})
+            return self._send_json(200, {
+                "plans": list(PLANS.values()),
+                "chatCost": CHAT_COIN_COST,
+                "buildCost": BUILD_COIN_COST,
+                "daily": {"reward": DAILY_COINS, "days": DAILY_DAYS},
+            })
         if path == "/api/admin/payments":
             if not self._require_admin():
                 return self._send_json(401, {"error": "Admin token galat hai."})
@@ -1268,20 +1321,26 @@ class Handler(BaseHTTPRequestHandler):
                     "hash": digest,
                     "created": int(time.time()),
                     "plan": "free",
-                    "coins": FREE_PLAN["coins"],
+                    "coins": FREE_PLAN["coins"] + DAILY_COINS,
                     "lastFreeGrant": int(time.time()),
+                    "dailyDay": 1,
+                    "dailyLast": _today_ist(),
+                    "dailyTotal": DAILY_COINS,
                 })
                 save_users(users)
-                user = public_user(users[email])
+                signup_user = dict(users[email])
+                signup_user["_dailyGranted"] = DAILY_COINS
+                user = public_user(signup_user)
                 return self._send_json(200, {"ok": True, "user": user}, [self._session_header(email)])
             user = users.get(email)
-            if user:
-                normalize_user(user)
-                save_users(users)
             if not user or not verify_password(password, str(user.get("salt") or ""), str(user.get("hash") or "")):
                 time.sleep(0.25)
                 return self._send_json(401, {"error": "Email ya password galat hai."})
-            return self._send_json(200, {"ok": True, "user": public_user(user)}, [self._session_header(email)])
+            return self._send_json(
+                200,
+                {"ok": True, "user": public_user(refresh_account(email) or user)},
+                [self._session_header(email)],
+            )
 
         if path == "/api/auth/logout":
             return self._send_json(200, {"ok": True}, [self._logout_header()])

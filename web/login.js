@@ -96,7 +96,13 @@
         return;
       }
 
-      showMessage(mode === 'signup' ? 'Account ban gaya — studio khul raha hai…' : 'Login ho gaya — studio khul raha hai…', true);
+      const daily = data && data.user && data.user.daily;
+      const bonus = daily && daily.justClaimed
+        ? '🎁 +' + daily.reward + ' daily coins (Day ' + daily.day + '/' + daily.days + ') — '
+        : '';
+      showMessage(bonus + (mode === 'signup'
+        ? 'Account ban gaya — studio khul raha hai…'
+        : 'Login ho gaya — studio khul raha hai…'), true);
       passwordInput.value = '';
       setTimeout(() => { location.href = '/app'; }, 450);
       return;

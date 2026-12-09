@@ -1342,6 +1342,16 @@
       state.account = user;
       updateCoins(user.coins);
 
+      const daily = user.daily || {};
+      if (els.coinChip && daily.days) {
+        els.coinChip.title = 'AI coins · daily login ' + daily.reward +
+          ' coins for ' + daily.days + ' days' +
+          (daily.day ? ' (Day ' + daily.day + '/' + daily.days + ')' : '');
+      }
+      if (daily.justClaimed) {
+        toast('🎁 Daily login bonus +' + daily.reward + ' coins (Day ' + daily.day + '/' + daily.days + ')', '');
+      }
+
       const name = user.name || user.email || 'User';
       const initial = name.trim().charAt(0).toUpperCase() || 'U';
       box.innerHTML =

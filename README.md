@@ -167,15 +167,18 @@ Chat is coin-based. Plans (see `PLANS` in `backend/app/main.py`):
 
 | Plan | Price | Coins |
 | --- | --- | --- |
-| Free | ₹0 | 20 / month (auto-refresh every 30 days) |
+| Free | ₹0 | 20 / month + 100 daily for the first 7 login days |
 | Starter | ₹199 / 1 month | 300 |
 | Pro | ₹399 / 3 months | 1,200 |
 | Max | ₹799 / 6 months | 3,000 |
 | Annual | ₹1199 / 12 months | 8,000 |
 
+- **Daily login bonus:** the first request of each IST day adds 100 coins, for the first 7 login
+  days (max 700 bonus coins). It is idempotent — reloading or chatting again the same day never
+  grants it twice. Signup includes the day-1 bonus, so a new account starts with 20 + 100 = 120.
 - 1 chat message = 1 coin, build mode = 2 coins, auto-fix is free.
 - Coins are checked and deducted **server-side** before the Gemini stream starts; a failed request
-  with no tokens is refunded. Guests cannot chat — signup gives 20 coins.
+  with no tokens is refunded. Guests cannot chat — signup gives 20 coins + the day-1 bonus.
 - Payment: QR / UPI ID `mddilmohamad01@ybl` → user enters the 12-digit UTR in the pricing dialog →
   claim appears in `/admin` → **Approve & activate** adds the plan's coins and extends the plan.
   (True automatic activation needs a payment gateway with a webhook, e.g. Razorpay/Cashfree.)
