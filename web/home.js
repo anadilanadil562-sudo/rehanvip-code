@@ -20,6 +20,7 @@
   const claimBtn = document.getElementById('claimBtn');
   const claimMsg = document.getElementById('claimMsg');
   const utrInput = document.getElementById('utrInput');
+  const navLogin = document.getElementById('navLogin');
 
   if (!modal || !qrBox) return;
 
@@ -44,6 +45,20 @@
     claimMessage('', '');
   }
 
+  function syncNavAuth() {
+    if (!navLogin) return;
+    if (account && account.email) {
+      navLogin.textContent = 'My Studio';
+      navLogin.href = '/app';
+      navLogin.title = account.email + ' · ' + (account.planName || 'Free') + ' · ' +
+        Number(account.coins || 0).toLocaleString('en-IN') + ' coins';
+    } else {
+      navLogin.textContent = 'Login';
+      navLogin.href = '/login';
+      navLogin.removeAttribute('title');
+    }
+  }
+
   function loadAccount() {
     if (typeof fetch !== 'function') {
       syncClaimUi();
@@ -54,11 +69,13 @@
       .then((data) => {
         account = (data && data.user) || null;
         syncClaimUi();
+        syncNavAuth();
         return account;
       })
       .catch(() => {
         account = null;
         syncClaimUi();
+        syncNavAuth();
         return null;
       });
   }

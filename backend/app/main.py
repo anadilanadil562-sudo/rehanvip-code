@@ -97,12 +97,34 @@ MODELS = [
     },
 ]
 MODEL_IDS = {m["id"] for m in MODELS}
+MODEL_BY_ID = {m["id"]: m for m in MODELS}
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
-# The free plan gets the basic model + chat mode only.
+# Plan order + per-plan model access. Each model lists the cheapest plan that
+# unlocks it; every higher plan inherits all lower-plan models.
+PLAN_RANK = {"free": 0, "starter": 1, "pro": 2, "max": 3, "annual": 4}
+MODEL_MIN_PLAN = {
+    "gemini-3.5-flash-lite": "free",      # 1 model  → Free
+    "gemini-3.1-flash-lite": "starter",  # 3 models → Starter+
+    "gemini-3.6-flash": "starter",
+    "gemini-3.8-flash": "pro",           # 5 models → Pro+
+    "gemini-4-hydrogen": "pro",
+    "gemini-4-neon": "max",              # 7 models → Max / Annual
+    "gemini-4-carbon": "max",
+}
 for _model in MODELS:
-    _model["free"] = _model["id"] == DEFAULT_MODEL
-    _model["premium"] = not _model["free"]
+    _min_plan = MODEL_MIN_PLAN.get(_model["id"], "max")
+    _model["minPlan"] = _min_plan
+    _model["minRank"] = PLAN_RANK[_min_plan]
+    _model["free"] = _min_plan == "free"
+    _model["premium"] = _min_plan != "free"
+
+
+def best_model_for_rank(rank: int) -> str:
+    """Highest-tier model a plan rank can use (MODELS is ordered low → high)."""
+    allowed = [m["id"] for m in MODELS if int(m.get("minRank") or 0) <= rank]
+    return allowed[-1] if allowed else DEFAULT_MODEL
+
 
 # Coin-based plans. Free = monthly refill, paid = coins added on activation.
 CHAT_COIN_COST = 1
@@ -644,6 +666,12 @@ def session_secret() -> str:
     with _secret_lock:
         if _secret_cache:
             return _secret_cache
+        # Stable secret from the environment survives redeploys (set SESSION_SECRET
+        # on Render). Falls back to data/secret.key for local use.
+        env_secret = os.environ.get("SESSION_SECRET", "").strip()
+        if len(env_secret) >= 32:
+            _secret_cache = env_secret
+            return env_secret
         try:
             stored = SECRET_FILE.read_text("utf-8").strip()
             if len(stored) >= 32:
@@ -1225,7 +1253,11 @@ class Handler(BaseHTTPRequestHandler):
                 "models": len(MODELS),
             })
         if path == "/api/models":
-            return self._send_json(200, {"models": MODELS, "default": DEFAULT_MODEL})
+            return self._send_json(200, {
+                "models": MODELS,
+                "default": DEFAULT_MODEL,
+                "planRanks": PLAN_RANK,
+            })
         if path == "/api/settings":
             return self._send_json(200, public_settings())
         if path == "/api/auth/me":
@@ -1238,6 +1270,7 @@ class Handler(BaseHTTPRequestHandler):
                 "daily": {"reward": DAILY_COINS, "days": DAILY_DAYS},
                 "freeModel": DEFAULT_MODEL,
                 "premiumOnlyBuild": True,
+                "planRanks": PLAN_RANK,
             })
         if path == "/api/admin/payments":
             if not self._require_admin():
@@ -1443,21 +1476,32 @@ class Handler(BaseHTTPRequestHandler):
                     "needAuth": True,
                 })
 
-            # Free = one basic model + chat mode. Auto-fix is still free, but it
-            # runs on the basic model instead of a premium one.
-            if account.get("plan") == "free":
-                if auto_fix:
-                    model = DEFAULT_MODEL
-                elif model != DEFAULT_MODEL:
+            # Plan-wise model access + free chat-only rule. Auto-fix is free on
+            # every plan and silently falls back to a model the plan can use.
+            plan_id = str(account.get("plan") or "free")
+            plan_rank = PLAN_RANK.get(plan_id, 0)
+            chosen = MODEL_BY_ID.get(model) or MODEL_BY_ID[DEFAULT_MODEL]
+            model = chosen["id"]
+            required_rank = int(chosen.get("minRank") or 0)
+
+            if auto_fix and plan_rank < required_rank:
+                model = best_model_for_rank(plan_rank)
+
+            if not auto_fix:
+                if plan_rank < required_rank:
+                    required = PLANS.get(chosen.get("minPlan") or "starter", {})
                     return self._send_json(403, {
-                        "error": "Ye model premium plan me hai. Free plan me Gemini 3.5 Flash-Lite chalta hai.",
+                        "error": "Ye model " + str(required.get("name") or "premium") +
+                                 " plan me hai. Aapka plan: " + str(PLANS.get(plan_id, {}).get("name") or "Free") + ".",
                         "needPremium": True,
                         "reason": "model",
+                        "requiredPlan": chosen.get("minPlan"),
+                        "requiredPlanName": required.get("name"),
                         "freeModel": DEFAULT_MODEL,
                     })
-                elif mode == "build":
+                if mode == "build" and plan_rank < 1:
                     return self._send_json(403, {
-                        "error": "Build / Agent mode premium plan me hai. Free plan me Chat mode chalta hai.",
+                        "error": "Build / Agent mode Starter ya usse upar ke plan me hai.",
                         "needPremium": True,
                         "reason": "build",
                         "freeModel": DEFAULT_MODEL,

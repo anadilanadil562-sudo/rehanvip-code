@@ -34,6 +34,7 @@
     autoFixEnabled: localStorage.getItem(LS.autoFix) !== '0',
     account: null,
     defaultModel: 'gemini-3.5-flash-lite',
+    planRanks: { free: 0, starter: 1, pro: 2, max: 3, annual: 4 },
   };
 
   const els = {
@@ -1280,36 +1281,60 @@
     }
   }
 
-  function isPremiumUser() {
-    return !!(state.account && state.account.plan && state.account.plan !== 'free');
+  function accountRank() {
+    const plan = (state.account && state.account.plan) || 'free';
+    const ranks = state.planRanks || {};
+    const rank = ranks[plan] != null ? ranks[plan] : 0;
+    return Number(rank) || 0;
   }
 
-  function freeModelId() {
-    const model = state.models.find((m) => m.free);
+  function isPremiumUser() {
+    return accountRank() >= 1;
+  }
+
+  function planNameForRank(rank) {
+    const ranks = state.planRanks || {};
+    const names = { free: 'Free', starter: 'Starter', pro: 'Pro', max: 'Max', annual: 'Annual' };
+    const id = Object.keys(ranks).find((key) => Number(ranks[key]) === Number(rank));
+    return (id && names[id]) || 'Premium';
+  }
+
+  function bestModelId() {
+    const rank = accountRank();
+    const allowed = state.models.filter((m) => Number(m.minRank || 0) <= rank);
+    const model = allowed[allowed.length - 1];
     return (model && model.id) || state.defaultModel || 'gemini-3.5-flash-lite';
   }
 
   function modelIsLocked(model) {
     if (!model) return false;
-    const premiumModel = model.premium != null ? !!model.premium : model.id !== freeModelId();
-    return !isPremiumUser() && premiumModel;
+    const minRank = model.minRank != null ? Number(model.minRank) : (model.free ? 0 : 1);
+    return accountRank() < minRank;
+  }
+
+  function modelLockLabel(model) {
+    const minRank = model && model.minRank != null ? Number(model.minRank) : 1;
+    return planNameForRank(minRank) + '+';
   }
 
   function populateModels() {
-    const premium = isPremiumUser();
+    const rank = accountRank();
     const options = state.models.map((m) => {
-      const locked = !premium && (m.premium != null ? !!m.premium : m.id !== freeModelId());
+      const locked = rank < Number(m.minRank || 0);
       return '<option value="' + esc(m.id) + '"' + (locked ? ' disabled' : '') + '>' +
-        esc(m.label) + ' · ' + esc(m.tag) + (locked ? ' · 🔒 Premium' : '') + '</option>';
+        esc(m.label) + ' · ' + esc(m.tag) + (locked ? ' · 🔒 ' + esc(modelLockLabel(m)) : '') + '</option>';
     }).join('');
     els.modelSelect.innerHTML = options;
     els.settingsModel.innerHTML = options;
     const usable = state.models.filter((m) => !modelIsLocked(m));
-    if (!usable.some((m) => m.id === state.model)) state.model = freeModelId();
+    if (!usable.some((m) => m.id === state.model)) state.model = bestModelId();
     els.modelSelect.value = state.model;
     els.settingsModel.value = state.model;
     const hint = $('modelLockHint');
-    if (hint) hint.hidden = premium;
+    if (hint) {
+      const allUnlocked = state.models.length > 0 && state.models.every((m) => !modelIsLocked(m));
+      hint.hidden = allUnlocked;
+    }
   }
 
   function applyPlanUi() {
@@ -1318,8 +1343,9 @@
       state.mode = 'chat';
       save(LS.mode, state.mode);
     }
-    if (!premium && state.model !== freeModelId()) {
-      state.model = freeModelId();
+    const current = state.models.find((m) => m.id === state.model);
+    if (current && modelIsLocked(current)) {
+      state.model = bestModelId();
       save(LS.model, state.model);
     }
     const buildBtn = document.querySelector('.mode-toggle button[data-mode="build"]');
@@ -1571,9 +1597,10 @@
       try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
       return;
     }
-    if (!isPremiumUser() && state.model !== freeModelId()) {
-      toast('Ye model premium plan me hai. Free me Gemini 3.5 Flash-Lite chalta hai.', 'err');
-      state.model = freeModelId();
+    const selectedModel = state.models.find((m) => m.id === state.model);
+    if (modelIsLocked(selectedModel)) {
+      toast('Ye model ' + modelLockLabel(selectedModel) + ' plan me hai — upgrade karo.', 'err');
+      state.model = bestModelId();
       save(LS.model, state.model);
       applyPlanUi();
       try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
@@ -1891,7 +1918,7 @@
       const chosen = state.models.find((m) => m.id === els.modelSelect.value);
       if (modelIsLocked(chosen)) {
         els.modelSelect.value = state.model;
-        toast('Ye model premium plan me hai.', 'err');
+        toast('Ye model ' + modelLockLabel(chosen) + ' plan me hai — upgrade karo.', 'err');
         try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
         return;
       }
@@ -2086,6 +2113,7 @@
       const data = await api('/api/models');
       state.models = data.models || [];
       state.defaultModel = data.default || state.defaultModel;
+      state.planRanks = data.planRanks || state.planRanks;
     } catch (err) {
       toast('Server offline? ' + err.message, 'err');
       state.models = [];

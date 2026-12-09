@@ -10,7 +10,8 @@ SEO extras: meta description/Open Graph, JSON-LD, dynamic `/robots.txt` and `/si
 
 - **7 Gemini models** selectable from the top bar (Gemini 3.5 Flash-Lite — the default, fastest on
   the free tier — plus 3.1 Flash-Lite, 4 Hydrogen, 4 Neon, 4 Carbon, 3.8 Flash and 3.6 Flash).
-  The free plan gets **Gemini 3.5 Flash-Lite only**; the other 6 models are premium.
+  Model access is plan-wise: **Free 1 · Starter 3 · Pro 5 · Max/Annual all 7** (see the
+  coins/plans section).
 - **Build mode** writes complete project files (`index.html`, CSS, JS, …) straight into the workspace.
 - **Chat mode** explains code, reviews it, fixes bugs and answers questions.
 - **Live preview** for generated HTML/CSS/JS projects, with a page switcher for every `.html` file
@@ -97,6 +98,8 @@ A `Dockerfile` and `render.yaml` are included, so the app can run 24/7 on
 
 Free Render services sleep after ~15 minutes without traffic and take ~1 minute to wake up.
 `settings.json` is not persistent there, so keep the API key in the `GEMINI_API_KEY` env var.
+Sleeping **also wipes `data/`**, which logs everyone out and deletes accounts. `keepalive.sh` pings
+the Render URL every 10 minutes to keep the free instance awake while the local device is running.
 
 Optional environment variables:
 
@@ -106,10 +109,13 @@ Optional environment variables:
 | `HOST` | `127.0.0.1` | Bind address (`0.0.0.0` to allow other devices on your Wi-Fi) |
 | `GEMINI_API_KEY` | – | Use a key from env instead of the Settings screen |
 | `ADMIN_TOKEN` | generated file | Password for `/admin` (payment approval panel) |
+| `SESSION_SECRET` | `data/secret.key` | Stable cookie signing key (32+ chars) so sessions survive a redeploy |
 
 `data/` (accounts, coins, payments, admin token) is **ephemeral on Render** — a redeploy resets
-it. For permanent accounts add a Render persistent disk mounted at `/app/data`, or move users to a
-database.
+it, and a free instance also loses it whenever it sleeps. `keepalive.sh` prevents sleeping, but
+accounts are still lost on every deploy. `SESSION_SECRET` keeps existing cookies valid across
+redeploys **only if `users.json` also survives**. For truly permanent accounts add a Render
+persistent disk mounted at `/app/data` (paid), or move users to an external database.
 
 ## 2. Add your Google AI Studio key
 
@@ -178,10 +184,22 @@ Chat is coin-based. Plans (see `PLANS` in `backend/app/main.py`):
   days (max 700 bonus coins). It is idempotent — reloading or chatting again the same day never
   grants it twice. Signup includes the day-1 bonus, so a new account starts with 20 + 100 = 120.
 - 1 chat message = 1 coin, build mode = 2 coins, auto-fix is free.
-- **Premium lock:** the free plan is limited to **Chat mode + Gemini 3.5 Flash-Lite**. The other 6
-  models and **Build/Agent mode** return HTTP 403 (`needPremium: true`) for free accounts, and the
-  studio greys them out with a 🔒 badge. Auto-fix still works for free users, but runs on Flash-Lite.
-  Paid plans unlock everything. Enforcement is server-side, so it cannot be bypassed from the browser.
+- **Plan-wise model lock:** each model has a `minPlan` / `minRank` in `backend/app/main.py`, and the
+  plan rank is `free 0 · starter 1 · pro 2 · max 3 · annual 4`.
+
+  | Plan | Models | Build / Agent |
+  | --- | --- | --- |
+  | Free | 1 — Gemini 3.5 Flash-Lite | 🔒 |
+  | Starter | 3 — + 3.1 Flash-Lite, 3.6 Flash | ✅ |
+  | Pro | 5 — + 3.8 Flash, 4 Hydrogen | ✅ |
+  | Max | 7 — + 4 Neon, 4 Carbon | ✅ |
+  | Annual | 7 — all models | ✅ |
+
+  A locked model returns HTTP 403 (`needPremium: true`) with the required plan; the studio greys it
+  out with a 🔒 badge that names the plan (e.g. `🔒 Pro+`) and falls back to the best model the
+  current plan can use. Build/Agent needs at least Starter. Auto-fix is free on every plan and
+  silently uses a model the plan can access. Enforcement is server-side, so it cannot be bypassed
+  from the browser.
 - Coins are checked and deducted **server-side** before the Gemini stream starts; a failed request
   with no tokens is refunded. Guests cannot chat — signup gives 20 coins + the day-1 bonus.
 - Payment: QR / UPI ID `mddilmohamad01@ybl` → user enters the 12-digit UTR in the pricing dialog →

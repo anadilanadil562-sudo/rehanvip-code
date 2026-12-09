@@ -60,7 +60,7 @@
       <a href="#faq">FAQ</a>
     </nav>
     <div class="nav-cta">
-      <a class="btn ghost" href="/login">Login</a>
+      <a class="btn ghost" id="navLogin" href="/login">Login</a>
       <a class="btn primary" href="/app">Open Studio <span aria-hidden="true">→</span></a>
     </div>
   </div>
@@ -84,7 +84,7 @@
       <div class="trust">
         <span>✓ No credit card</span>
         <span>✓ Open source</span>
-        <span>✓ 7 Gemini models (premium)</span>
+        <span>✓ 7 Gemini models, plan-wise</span>
       </div>
     </div>
 
@@ -122,7 +122,7 @@
 
   <!-- Stats -->
   <section class="wrap stats">
-    <div><strong>7</strong><span>models · 6 premium</span></div>
+    <div><strong>7</strong><span>models · plan-wise</span></div>
     <div><strong>∞</strong><span>Projects</span></div>
     <div><strong>3</strong><span>Deploy targets</span></div>
     <div><strong>0₹</strong><span>Forever free</span></div>
@@ -233,14 +233,14 @@
     <div class="section-head">
       <span class="eyebrow">Coins + plans</span>
       <h2>Simple pricing, serious power</h2>
-      <p>Har chat par coins kate hain. Free plan har mahine 20 coins deta hai, aur login par pehle <b>7 din tak har din 100 bonus coins</b> milte hain. Free me basic Gemini model + Chat mode; premium plans me <b>saare 7 models + Build/Agent mode</b>, zyada coins aur priority support.</p>
+      <p>Har chat par coins kate hain. Free plan har mahine 20 coins deta hai, aur login par pehle <b>7 din tak har din 100 bonus coins</b> milte hain. Models plan ke hisaab se: <b>Free 1 · Starter 3 · Pro 5 · Max/Annual saare 7</b> + Build/Agent mode.</p>
     </div>
 
     <div class="free-strip">
       <div class="free-main">
         <span class="free-badge">Free forever</span>
         <h3>₹0 — 20 coins/month + 100 daily</h3>
-        <p>Signup par 20 coins. Pehle <b>7 din tak har din login</b> karo aur 100 bonus coins lo (total 700 bonus). Free me basic Gemini model + Chat, ZIP upload, live preview, auto-fix aur deploy included. Saare <b>7 models + Build/Agent mode</b> premium plans me unlock hote hain.</p>
+        <p>Signup par 20 coins. Pehle <b>7 din tak har din login</b> karo aur 100 bonus coins lo (total 700 bonus). Free me <b>1 basic Gemini model + Chat</b>, ZIP upload, live preview, auto-fix aur deploy included. Starter me 3 models, Pro me 5, Max/Annual me saare <b>7 models + Build/Agent</b> unlock hote hain.</p>
       </div>
       <a class="btn ghost" href="/login">Create free account <span aria-hidden="true">→</span></a>
     </div>
@@ -255,7 +255,7 @@
         <p class="plan-for">Shuru karne ke liye — 300 coins har mahine.</p>
         <ul class="plan-list">
           <li><b>300 AI coins</b> / month</li>
-          <li>All 7 models + Build/Agent</li>
+          <li>3 Gemini models + Build/Agent</li>
           <li>10 active projects</li>
           <li>30 MB ZIP upload</li>
           <li>Live preview + auto-fix</li>
@@ -273,6 +273,7 @@
         <p class="plan-for">Regular users ke liye — ₹133 / month, 33% saving.</p>
         <ul class="plan-list">
           <li>Everything in Starter</li>
+          <li>5 Gemini models</li>
           <li><b>1,200 AI coins</b> (3 months)</li>
           <li>30 active projects</li>
           <li>Auto-fix priority queue</li>
@@ -292,6 +293,7 @@
         <p class="plan-for">Power users ke liye — ₹133 / month, 33% saving.</p>
         <ul class="plan-list">
           <li>Everything in Pro</li>
+          <li>All 7 Gemini models</li>
           <li><b>3,000 AI coins</b> (6 months)</li>
           <li>Unlimited projects</li>
           <li>Faster AI queue</li>
@@ -311,6 +313,7 @@
         <p class="plan-for">Best value — ₹100 / month, 50% saving.</p>
         <ul class="plan-list">
           <li>Everything in Max</li>
+          <li>All 7 Gemini models</li>
           <li><b>8,000 AI coins</b> (12 months)</li>
           <li>Dedicated support (6 hours)</li>
           <li>Custom domain setup help</li>
@@ -337,7 +340,7 @@
     <div class="faq">
       <details open>
         <summary>Is it really free?</summary>
-        <p>Yes — free account par har mahine <b>20 coins</b> milte hain, aur pehle 7 din tak har din login par <b>100 bonus coins</b>. Free me basic Gemini model (Flash-Lite) + Chat mode milta hai. Saare 7 models aur Build/Agent mode premium plans me hain. 1 chat = 1 coin, build = 2 coins, auto-fix free.</p>
+        <p>Yes — free account par har mahine <b>20 coins</b> milte hain, aur pehle 7 din tak har din login par <b>100 bonus coins</b>. Free me 1 basic Gemini model (Flash-Lite) + Chat mode milta hai. Starter me 3, Pro me 5, aur Max/Annual me saare 7 models + Build/Agent mode. 1 chat = 1 coin, build = 2 coins, auto-fix free.</p>
       </details>
       <details>
         <summary>How do coins work?</summary>
@@ -345,7 +348,7 @@
       </details>
       <details>
         <summary>Kaunse models free hain?</summary>
-        <p>Free plan me <b>Gemini 3.5 Flash-Lite</b> aur sirf <b>Chat mode</b> chalta hai. Baaki 6 models (Gemini 3.1 Flash-Lite, 4 Hydrogen, 4 Neon, 4 Carbon, 3.8 Flash, 3.6 Flash) aur <b>Build/Agent mode</b> premium plans me unlock hote hain.</p>
+        <p>Models plan ke hisaab se unlock hote hain: <b>Free</b> — Gemini 3.5 Flash-Lite + Chat; <b>Starter</b> — 3 models (3.5/3.1 Flash-Lite, 3.6 Flash) + Build/Agent; <b>Pro</b> — 5 models (+ 3.8 Flash, 4 Hydrogen); <b>Max/Annual</b> — saare 7 models (+ 4 Neon, 4 Carbon).</p>
       </details>
       <details>
         <summary>Daily 100 coins kaise milte hain?</summary>
