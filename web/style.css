@@ -128,6 +128,17 @@ a.brand:hover .brand-text strong { color: var(--gold); }
   font-size: 12.5px; font-weight: 600; max-width: 190px;
 }
 .model-picker select option { background: #0c132a; color: var(--text); }
+.model-picker select option:disabled { color: #7d8aa8; }
+.premium-lock {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 30px; padding: 0 9px; border-radius: 9px;
+  font-size: 11px; font-weight: 800; letter-spacing: .01em; text-decoration: none;
+  color: #ffe9a3; background: rgba(245, 200, 66, .12);
+  border: 1px solid rgba(245, 200, 66, .35); white-space: nowrap;
+}
+.premium-lock:hover { background: rgba(245, 200, 66, .2); border-color: rgba(245, 200, 66, .6); }
+.premium-lock[hidden] { display: none; }
+.mode-lock { font-size: 9px; opacity: .9; margin-left: 1px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); flex: none; box-shadow: 0 0 10px currentColor; }
 .dot.ok { background: var(--green); }
 
@@ -441,6 +452,7 @@ a.brand:hover .brand-text strong { color: var(--gold); }
 @media (max-width: 900px) {
   .topbar { height: 56px; padding: 0 10px; }
   .brand-text small { display: none; }
+  .premium-lock { display: none; }
   .model-picker { height: 34px; padding: 0 8px; }
   .model-picker select { max-width: 120px; font-size: 11.5px; }
   .btn.small { height: 32px; }

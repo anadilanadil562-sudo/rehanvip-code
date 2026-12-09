@@ -33,6 +33,7 @@
     previewToken: 0,
     autoFixEnabled: localStorage.getItem(LS.autoFix) !== '0',
     account: null,
+    defaultModel: 'gemini-3.5-flash-lite',
   };
 
   const els = {
@@ -1279,13 +1280,59 @@
     }
   }
 
+  function isPremiumUser() {
+    return !!(state.account && state.account.plan && state.account.plan !== 'free');
+  }
+
+  function freeModelId() {
+    const model = state.models.find((m) => m.free);
+    return (model && model.id) || state.defaultModel || 'gemini-3.5-flash-lite';
+  }
+
+  function modelIsLocked(model) {
+    if (!model) return false;
+    const premiumModel = model.premium != null ? !!model.premium : model.id !== freeModelId();
+    return !isPremiumUser() && premiumModel;
+  }
+
   function populateModels() {
-    const options = state.models.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.label) + ' · ' + esc(m.tag) + '</option>').join('');
+    const premium = isPremiumUser();
+    const options = state.models.map((m) => {
+      const locked = !premium && (m.premium != null ? !!m.premium : m.id !== freeModelId());
+      return '<option value="' + esc(m.id) + '"' + (locked ? ' disabled' : '') + '>' +
+        esc(m.label) + ' · ' + esc(m.tag) + (locked ? ' · 🔒 Premium' : '') + '</option>';
+    }).join('');
     els.modelSelect.innerHTML = options;
     els.settingsModel.innerHTML = options;
-    if (!state.models.some((m) => m.id === state.model)) state.model = state.settings?.defaultModel || state.models[0]?.id || state.model;
+    const usable = state.models.filter((m) => !modelIsLocked(m));
+    if (!usable.some((m) => m.id === state.model)) state.model = freeModelId();
     els.modelSelect.value = state.model;
     els.settingsModel.value = state.model;
+    const hint = $('modelLockHint');
+    if (hint) hint.hidden = premium;
+  }
+
+  function applyPlanUi() {
+    const premium = isPremiumUser();
+    if (!premium && state.mode === 'build') {
+      state.mode = 'chat';
+      save(LS.mode, state.mode);
+    }
+    if (!premium && state.model !== freeModelId()) {
+      state.model = freeModelId();
+      save(LS.model, state.model);
+    }
+    const buildBtn = document.querySelector('.mode-toggle button[data-mode="build"]');
+    if (buildBtn) {
+      buildBtn.innerHTML = premium ? 'Build' : 'Build <span class="mode-lock">🔒</span>';
+      buildBtn.title = premium ? 'Build / Agent mode' : 'Build / Agent mode — premium plan';
+    }
+    document.querySelectorAll('.mode-toggle button').forEach((b) => b.classList.toggle('active', b.dataset.mode === state.mode));
+    const sub = $('chatSub');
+    if (sub) sub.textContent = state.mode === 'build'
+      ? 'Build / Agent mode: poora project files generate hoga.'
+      : 'Poochho kuch bhi — code likho, fix karo, samjho.';
+    populateModels();
   }
 
   function openSettings() {
@@ -1331,6 +1378,7 @@
       state.account = null;
       if (els.coinChip) els.coinChip.hidden = true;
       box.innerHTML = '<a class="user-chip guest" href="/login" title="Login ya free account">Login</a>';
+      applyPlanUi();
     }
 
     try {
@@ -1340,6 +1388,7 @@
       if (!user) return showGuest();
 
       state.account = user;
+      applyPlanUi();
       updateCoins(user.coins);
 
       const daily = user.daily || {};
@@ -1517,6 +1566,19 @@
       try { window.open('/login', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
       return;
     }
+    if (!isPremiumUser() && state.mode === 'build') {
+      toast('Build / Agent mode premium plan me hai.', 'err');
+      try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
+      return;
+    }
+    if (!isPremiumUser() && state.model !== freeModelId()) {
+      toast('Ye model premium plan me hai. Free me Gemini 3.5 Flash-Lite chalta hai.', 'err');
+      state.model = freeModelId();
+      save(LS.model, state.model);
+      applyPlanUi();
+      try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
+      return;
+    }
     const needCoins = state.mode === 'build'
       ? Number(state.account.buildCost || 2)
       : Number(state.account.chatCost || 1);
@@ -1596,6 +1658,7 @@
         const err = new Error(data.error || 'Server error ' + response.status);
         err.needAuth = !!data.needAuth;
         err.needCoins = !!data.needCoins;
+        err.needPremium = !!data.needPremium;
         throw err;
       }
       const reader = response.body.getReader();
@@ -1636,6 +1699,10 @@
         assistant.content += (assistant.content ? '\n\n' : '') + '⚠ ' + err.message;
         if (err.needAuth) toast('Login karo — 20 free coins milenge.', 'err');
         if (err.needCoins) toast('Coins khatam — plan renew karo.', 'err');
+        if (err.needPremium) {
+          toast('Premium plan chahiye — 7 models + Build/Agent unlock karo.', 'err');
+          try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
+        }
       }
     } finally {
       clearInterval(ticker);
@@ -1821,6 +1888,13 @@
     });
 
     els.modelSelect.addEventListener('change', async () => {
+      const chosen = state.models.find((m) => m.id === els.modelSelect.value);
+      if (modelIsLocked(chosen)) {
+        els.modelSelect.value = state.model;
+        toast('Ye model premium plan me hai.', 'err');
+        try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
+        return;
+      }
       state.model = els.modelSelect.value;
       save(LS.model, state.model);
       try {
@@ -1830,11 +1904,16 @@
     });
 
     document.querySelectorAll('.mode-toggle button').forEach((btn) => btn.addEventListener('click', () => {
+      if (btn.dataset.mode === 'build' && !isPremiumUser()) {
+        toast('Build / Agent mode premium plan me hai.', 'err');
+        try { window.open('/#pricing', '_blank', 'noopener'); } catch (_) { /* popup blocked */ }
+        return;
+      }
       state.mode = btn.dataset.mode;
       save(LS.mode, state.mode);
       document.querySelectorAll('.mode-toggle button').forEach((b) => b.classList.toggle('active', b === btn));
       $('chatSub').textContent = state.mode === 'build'
-        ? 'Build mode: poora project files generate hoga.'
+        ? 'Build / Agent mode: poora project files generate hoga.'
         : 'Poochho kuch bhi — code likho, fix karo, samjho.';
     }));
 
@@ -2006,13 +2085,15 @@
     try {
       const data = await api('/api/models');
       state.models = data.models || [];
+      state.defaultModel = data.default || state.defaultModel;
     } catch (err) {
       toast('Server offline? ' + err.message, 'err');
       state.models = [];
     }
     await refreshSettings();
+    await initUserBox();
+    applyPlanUi();
     els.modelSelect.value = state.model;
-    initUserBox();
 
     if (state.settings && !state.settings.configured && !localStorage.getItem(LS.keySeen)) {
       openSettings();

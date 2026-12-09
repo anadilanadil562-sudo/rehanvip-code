@@ -10,6 +10,7 @@ SEO extras: meta description/Open Graph, JSON-LD, dynamic `/robots.txt` and `/si
 
 - **7 Gemini models** selectable from the top bar (Gemini 3.5 Flash-Lite — the default, fastest on
   the free tier — plus 3.1 Flash-Lite, 4 Hydrogen, 4 Neon, 4 Carbon, 3.8 Flash and 3.6 Flash).
+  The free plan gets **Gemini 3.5 Flash-Lite only**; the other 6 models are premium.
 - **Build mode** writes complete project files (`index.html`, CSS, JS, …) straight into the workspace.
 - **Chat mode** explains code, reviews it, fixes bugs and answers questions.
 - **Live preview** for generated HTML/CSS/JS projects, with a page switcher for every `.html` file
@@ -177,6 +178,10 @@ Chat is coin-based. Plans (see `PLANS` in `backend/app/main.py`):
   days (max 700 bonus coins). It is idempotent — reloading or chatting again the same day never
   grants it twice. Signup includes the day-1 bonus, so a new account starts with 20 + 100 = 120.
 - 1 chat message = 1 coin, build mode = 2 coins, auto-fix is free.
+- **Premium lock:** the free plan is limited to **Chat mode + Gemini 3.5 Flash-Lite**. The other 6
+  models and **Build/Agent mode** return HTTP 403 (`needPremium: true`) for free accounts, and the
+  studio greys them out with a 🔒 badge. Auto-fix still works for free users, but runs on Flash-Lite.
+  Paid plans unlock everything. Enforcement is server-side, so it cannot be bypassed from the browser.
 - Coins are checked and deducted **server-side** before the Gemini stream starts; a failed request
   with no tokens is refunded. Guests cannot chat — signup gives 20 coins + the day-1 bonus.
 - Payment: QR / UPI ID `mddilmohamad01@ybl` → user enters the 12-digit UTR in the pricing dialog →

@@ -99,6 +99,11 @@ MODELS = [
 MODEL_IDS = {m["id"] for m in MODELS}
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
+# The free plan gets the basic model + chat mode only.
+for _model in MODELS:
+    _model["free"] = _model["id"] == DEFAULT_MODEL
+    _model["premium"] = not _model["free"]
+
 # Coin-based plans. Free = monthly refill, paid = coins added on activation.
 CHAT_COIN_COST = 1
 BUILD_COIN_COST = 2
@@ -1231,6 +1236,8 @@ class Handler(BaseHTTPRequestHandler):
                 "chatCost": CHAT_COIN_COST,
                 "buildCost": BUILD_COIN_COST,
                 "daily": {"reward": DAILY_COINS, "days": DAILY_DAYS},
+                "freeModel": DEFAULT_MODEL,
+                "premiumOnlyBuild": True,
             })
         if path == "/api/admin/payments":
             if not self._require_admin():
@@ -1435,6 +1442,26 @@ class Handler(BaseHTTPRequestHandler):
                     "error": "AI chat ke liye free account banao — signup par 20 coins milte hain. Login: /login",
                     "needAuth": True,
                 })
+
+            # Free = one basic model + chat mode. Auto-fix is still free, but it
+            # runs on the basic model instead of a premium one.
+            if account.get("plan") == "free":
+                if auto_fix:
+                    model = DEFAULT_MODEL
+                elif model != DEFAULT_MODEL:
+                    return self._send_json(403, {
+                        "error": "Ye model premium plan me hai. Free plan me Gemini 3.5 Flash-Lite chalta hai.",
+                        "needPremium": True,
+                        "reason": "model",
+                        "freeModel": DEFAULT_MODEL,
+                    })
+                elif mode == "build":
+                    return self._send_json(403, {
+                        "error": "Build / Agent mode premium plan me hai. Free plan me Chat mode chalta hai.",
+                        "needPremium": True,
+                        "reason": "build",
+                        "freeModel": DEFAULT_MODEL,
+                    })
 
             cost = 0 if auto_fix else (BUILD_COIN_COST if mode == "build" else CHAT_COIN_COST)
             balance = int(account.get("coins") or 0)
