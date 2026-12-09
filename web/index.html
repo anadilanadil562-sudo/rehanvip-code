@@ -43,6 +43,7 @@
     </a>
 
     <div class="top-actions">
+      <div class="user-box" id="userBox"></div>
       <label class="model-picker" title="Gemini model">
         <span class="dot" id="modelDot"></span>
         <select id="modelSelect" aria-label="Choose Gemini model"></select>
@@ -109,7 +110,7 @@
       <div class="workspace" id="workspace" data-view="code">
         <aside class="file-sidebar" id="fileSidebar">
           <div class="sidebar-title">
-            <span>PROJECT</span>
+            <span class="sidebar-label">PROJECT <span class="side-live" title="AI online" aria-label="AI online"></span></span>
             <button type="button" id="newFileBtn" title="New file">＋</button>
           </div>
           <div id="fileList" class="file-list"></div>

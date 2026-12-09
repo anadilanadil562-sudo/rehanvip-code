@@ -50,6 +50,7 @@
     deployTokenHelp: $('deployTokenHelp'), deployRepoField: $('deployRepoField'), deployRepo: $('deployRepo'),
     deployRemember: $('deployRemember'), deployStatus: $('deployStatus'), deployResult: $('deployResult'),
     deployNowBtn: $('deployNowBtn'), verifyDeployBtn: $('verifyDeployBtn'), uploadInput: $('projectUploadInput'),
+    userBox: $('userBox'),
   };
 
   /* ------------------------------------------------------------------ */
@@ -1310,6 +1311,52 @@
     }
   }
 
+  /* ------------------------------------------------------------------ */
+  /* account chip (login is optional)                                    */
+  /* ------------------------------------------------------------------ */
+
+  async function initUserBox() {
+    const box = els.userBox;
+    if (!box) return;
+
+    function showGuest() {
+      box.innerHTML = '<a class="user-chip guest" href="/login" title="Login ya free account">Login</a>';
+    }
+
+    try {
+      const res = await fetch(apiBase + '/api/auth/me', { headers: { 'Content-Type': 'application/json' } });
+      const data = res.ok ? await res.json() : {};
+      const user = data && data.user;
+      if (!user) return showGuest();
+
+      const name = user.name || user.email || 'User';
+      const initial = name.trim().charAt(0).toUpperCase() || 'U';
+      box.innerHTML =
+        '<span class="user-chip" title="' + esc(user.email || name) + '">' +
+          '<span class="user-avatar">' + esc(initial) + '</span>' +
+          '<span class="user-name">' + esc(name) + '</span>' +
+        '</span>' +
+        '<button class="user-out" type="button" title="Logout" aria-label="Logout">⏻</button>';
+
+      const out = box.querySelector('.user-out');
+      if (out) {
+        out.addEventListener('click', async () => {
+          out.disabled = true;
+          try {
+            await fetch(apiBase + '/api/auth/logout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}',
+            });
+          } catch (_) { /* ignore */ }
+          location.href = '/';
+        });
+      }
+    } catch (_) {
+      showGuest();
+    }
+  }
+
   async function saveSettings() {
     const key = els.apiKeyInput.value.trim();
     const model = els.settingsModel.value;
@@ -1911,6 +1958,7 @@
     }
     await refreshSettings();
     els.modelSelect.value = state.model;
+    initUserBox();
 
     if (state.settings && !state.settings.configured && !localStorage.getItem(LS.keySeen)) {
       openSettings();

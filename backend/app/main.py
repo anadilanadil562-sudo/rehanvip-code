@@ -14,6 +14,8 @@ Then open http://127.0.0.1:8000
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import io
 import json
 import mimetypes
@@ -33,6 +35,11 @@ ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "web"
 DATA_DIR = ROOT / "data"
 SETTINGS_FILE = DATA_DIR / "settings.json"
+USERS_FILE = DATA_DIR / "users.json"
+SECRET_FILE = DATA_DIR / "secret.key"
+SESSION_COOKIE = "rv_session"
+SESSION_TTL = 30 * 24 * 3600
+_users_lock = threading.Lock()
 
 PORT = int(os.environ.get("PORT", "8000"))
 HOST = os.environ.get("HOST", "127.0.0.1")
@@ -559,6 +566,106 @@ def public_settings() -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# Accounts (local email + password, hashed with PBKDF2)
+# --------------------------------------------------------------------------- #
+
+_secret_lock = threading.Lock()
+_secret_cache: str | None = None
+
+
+def _read_json_file(path: Path, default):
+    try:
+        return json.loads(path.read_text("utf-8"))
+    except Exception:
+        return default
+
+
+def _write_private_json(path: Path, data) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), "utf-8")
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    tmp.replace(path)
+
+
+def load_users() -> dict:
+    with _users_lock:
+        data = _read_json_file(USERS_FILE, {})
+        return data if isinstance(data, dict) else {}
+
+
+def save_users(users: dict) -> None:
+    with _users_lock:
+        _write_private_json(USERS_FILE, users)
+
+
+def hash_password(password: str, salt: str | None = None):
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), 120_000)
+    return salt, digest.hex()
+
+
+def verify_password(password: str, salt: str, expected: str) -> bool:
+    _, digest = hash_password(password, salt)
+    return hmac.compare_digest(digest, expected)
+
+
+def session_secret() -> str:
+    global _secret_cache
+    with _secret_lock:
+        if _secret_cache:
+            return _secret_cache
+        try:
+            stored = SECRET_FILE.read_text("utf-8").strip()
+            if len(stored) >= 32:
+                _secret_cache = stored
+                return stored
+        except OSError:
+            pass
+        generated = secrets.token_hex(32)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        SECRET_FILE.write_text(generated, "utf-8")
+        try:
+            os.chmod(SECRET_FILE, 0o600)
+        except OSError:
+            pass
+        _secret_cache = generated
+        return generated
+
+
+def _sign(raw: str) -> str:
+    return hmac.new(session_secret().encode("utf-8"), raw.encode("utf-8"), hashlib.sha256).hexdigest()[:48]
+
+
+def make_session(email: str) -> str:
+    payload = f"{email}|{int(time.time()) + SESSION_TTL}"
+    token = base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii").rstrip("=")
+    return f"{token}.{_sign(payload)}"
+
+
+def read_session(token: str) -> str | None:
+    try:
+        token_part, signature = token.rsplit(".", 1)
+        padded = token_part + "=" * (-len(token_part) % 4)
+        payload = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        if not hmac.compare_digest(signature, _sign(payload)):
+            return None
+        email, expires = payload.rsplit("|", 1)
+        if int(expires) < time.time():
+            return None
+        return email
+    except Exception:
+        return None
+
+
+def public_user(user: dict) -> dict:
+    return {"name": user.get("name") or user.get("email", "").split("@")[0], "email": user.get("email", "")}
+
+
+# --------------------------------------------------------------------------- #
 # Gemini API
 # --------------------------------------------------------------------------- #
 
@@ -727,13 +834,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
-    def _send_json(self, status: int, obj: dict):
+    def _send_json(self, status: int, obj: dict, extra_headers: list | None = None):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self._cors()
+        for name, value in extra_headers or []:
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -757,6 +866,42 @@ class Handler(BaseHTTPRequestHandler):
         if host.startswith(("127.0.0.1", "localhost", "0.0.0.0")):
             scheme = "http"
         return f"{scheme}://{host}"
+
+    def _is_https(self) -> bool:
+        proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        host = self.headers.get("Host") or ""
+        return proto == "https" or (host.endswith(".onrender.com") and proto != "http")
+
+    def _cookies(self) -> dict:
+        raw = self.headers.get("Cookie") or ""
+        jar = {}
+        for part in raw.split(";"):
+            if "=" in part:
+                key, value = part.strip().split("=", 1)
+                jar[key] = value
+        return jar
+
+    def _current_user(self) -> dict | None:
+        token = self._cookies().get(SESSION_COOKIE)
+        if not token:
+            return None
+        email = read_session(token)
+        if not email:
+            return None
+        user = load_users().get(email)
+        return public_user(user) if user else None
+
+    def _session_header(self, email: str) -> tuple[str, str]:
+        value = f"{SESSION_COOKIE}={make_session(email)}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL}"
+        if self._is_https():
+            value += "; Secure"
+        return ("Set-Cookie", value)
+
+    def _logout_header(self) -> tuple[str, str]:
+        value = f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+        if self._is_https():
+            value += "; Secure"
+        return ("Set-Cookie", value)
 
     def _read_json(self) -> dict:
         try:
@@ -863,6 +1008,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, {"models": MODELS, "default": DEFAULT_MODEL})
         if path == "/api/settings":
             return self._send_json(200, public_settings())
+        if path == "/api/auth/me":
+            return self._send_json(200, {"user": self._current_user()})
+        if path in ("/login", "/login/", "/signup", "/signup/"):
+            return self._serve_file("login.html")
         if path in ("/", "/home", "/home/"):
             return self._serve_file("home.html")
         if path in ("/app", "/app/", "/studio", "/studio/"):
@@ -917,6 +1066,40 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         body = self._read_json()
+
+        if path in ("/api/auth/signup", "/api/auth/login"):
+            email = str(body.get("email") or "").strip().lower()
+            password = str(body.get("password") or "")
+            name = str(body.get("name") or "").strip()
+            if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,120}\.[A-Za-z]{2,12}", email):
+                return self._send_json(400, {"error": "Sahi email address daalein."})
+            if not 6 <= len(password) <= 200:
+                return self._send_json(400, {"error": "Password kam se kam 6 characters ka hona chahiye."})
+            users = load_users()
+            if path.endswith("/signup"):
+                if email in users:
+                    return self._send_json(409, {"error": "Ye email pehle se registered hai — login karein."})
+                if not 2 <= len(name) <= 40:
+                    name = email.split("@")[0][:40]
+                salt, digest = hash_password(password)
+                users[email] = {
+                    "name": name,
+                    "email": email,
+                    "salt": salt,
+                    "hash": digest,
+                    "created": int(time.time()),
+                }
+                save_users(users)
+                user = public_user(users[email])
+                return self._send_json(200, {"ok": True, "user": user}, [self._session_header(email)])
+            user = users.get(email)
+            if not user or not verify_password(password, str(user.get("salt") or ""), str(user.get("hash") or "")):
+                time.sleep(0.25)
+                return self._send_json(401, {"error": "Email ya password galat hai."})
+            return self._send_json(200, {"ok": True, "user": public_user(user)}, [self._session_header(email)])
+
+        if path == "/api/auth/logout":
+            return self._send_json(200, {"ok": True}, [self._logout_header()])
 
         if path == "/api/settings/test":
             key = active_api_key()

@@ -73,6 +73,41 @@ a.brand:hover .brand-text strong { color: var(--gold); }
 .brand-text small { color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .top-actions { display: flex; align-items: center; gap: 8px; }
+.user-box { display: flex; align-items: center; gap: 5px; }
+.user-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 38px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 11px;
+  background: rgba(255,255,255,.04); color: var(--text);
+  text-decoration: none; font-size: 13px; cursor: pointer;
+}
+.user-chip:hover { border-color: rgba(148,170,220,.35); background: rgba(255,255,255,.07); }
+.user-avatar {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; flex: none;
+  font-size: 11px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #2b5ce6, #7c5cff);
+}
+.user-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-chip.guest { color: #c7d6ff; border-color: rgba(59,107,245,.4); background: rgba(59,107,245,.14); }
+.user-chip.guest:hover { background: rgba(59,107,245,.24); }
+.user-out {
+  border: 0; background: transparent; color: var(--muted);
+  width: 28px; height: 38px; border-radius: 8px; cursor: pointer; font-size: 15px;
+}
+.user-out:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.sidebar-label { display: inline-flex; align-items: center; gap: 8px; }
+.side-live {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #22c55e; display: inline-block;
+  box-shadow: 0 0 0 0 rgba(34,197,94,.55);
+  animation: side-blink 1.8s infinite;
+}
+@keyframes side-blink {
+  0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); }
+  60% { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
+  100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+}
 .model-picker {
   display: flex; align-items: center; gap: 8px;
   border: 1px solid var(--line); border-radius: 11px;
@@ -400,6 +435,8 @@ a.brand:hover .brand-text strong { color: var(--gold); }
   .model-picker select { max-width: 120px; font-size: 11.5px; }
   .btn.small { height: 32px; }
   #keyLabel { display: none; }
+  .user-name { display: none; }
+  .user-chip { padding: 0 8px; }
   .layout { grid-template-columns: 1fr; height: calc(100dvh - 56px - 56px); }
   body[data-tab="chat"] .work-pane { display: none; }
   body[data-tab="chat"] .chat-pane { display: flex; }

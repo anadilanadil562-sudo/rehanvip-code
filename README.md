@@ -25,6 +25,12 @@ SEO extras: meta description/Open Graph, JSON-LD, dynamic `/robots.txt` and `/si
 - **One-click deploy** — **🚀 Deploy** publishes the project to **Netlify**, **Vercel** or
   **GitHub Pages** using your own hosting token. Tokens stay in your browser's localStorage and are
   never written to the server or logs.
+- **Accounts (optional)** — `/login` page with email + password. Passwords are hashed with PBKDF2
+  (120k iterations) and sessions use signed HttpOnly cookies. Guest mode still works — `/app` opens
+  without login.
+- **Premium plans** — pricing section on the home page (₹199 / ₹399 / ₹799 / ₹1199) with a UPI QR
+  payment modal. QR is generated in the browser from the UPI ID (no external service), with copy and
+  "Pay in UPI app" deep links.
 - **Filename-mismatch fallback** — if `index.html` links `game-styles.css` but the project actually
   has `game.css`, preview inlines the existing stylesheet instead of showing a broken/blank page.
 - **ZIP download** of the whole project.
@@ -37,7 +43,7 @@ cd backend
 python3 app/main.py
 ```
 
-Open <http://127.0.0.1:8000>.
+Open <http://127.0.0.1:8000> — landing page at `/`, studio at `/app`, optional login at `/login`.
 
 On Android/Termux this works out of the box with the pre-installed Python — nothing to install.
 

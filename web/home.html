@@ -28,7 +28,13 @@
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Web",
   "description": "Free AI coding studio powered by Google Gemini: build multi-page websites, upload ZIP projects, auto-fix code and deploy them online.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  "offers": [
+    { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "INR", "description": "Studio free tier with all core features" },
+    { "@type": "Offer", "name": "Starter", "price": "199", "priceCurrency": "INR", "description": "1 month — 50 AI builds, 10 projects" },
+    { "@type": "Offer", "name": "Pro", "price": "399", "priceCurrency": "INR", "description": "3 months — unlimited builds, priority support" },
+    { "@type": "Offer", "name": "Max", "price": "799", "priceCurrency": "INR", "description": "6 months — unlimited projects, faster queue" },
+    { "@type": "Offer", "name": "Annual", "price": "1199", "priceCurrency": "INR", "description": "12 months — dedicated support and backups" }
+  ]
 }
 </script>
 </head>
@@ -50,11 +56,11 @@
     <nav class="nav-links" aria-label="Main">
       <a href="#features">Features</a>
       <a href="#how">How it works</a>
-      <a href="#deploy">Deploy</a>
+      <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
     </nav>
     <div class="nav-cta">
-      <a class="btn ghost" href="https://github.com/anadilanadil562-sudo/rehanvip-code" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn ghost" href="/login">Login</a>
       <a class="btn primary" href="/app">Open Studio <span aria-hidden="true">→</span></a>
     </div>
   </div>
@@ -222,6 +228,95 @@
     </div>
   </section>
 
+  <!-- Pricing -->
+  <section class="section wrap" id="pricing">
+    <div class="section-head">
+      <span class="eyebrow">Premium plans</span>
+      <h2>Simple pricing, serious power</h2>
+      <p>Free studio hamesha rahega. Premium plans zyada builds, projects aur priority support dete hain.</p>
+    </div>
+
+    <div class="price-grid">
+      <article class="plan">
+        <div class="plan-top">
+          <span class="plan-name">Starter</span>
+          <span class="plan-tag">1 month</span>
+        </div>
+        <div class="plan-price"><strong>₹199</strong><span>/ month</span></div>
+        <p class="plan-for">Shuru karne ke liye — personal aur commercial use.</p>
+        <ul class="plan-list">
+          <li>50 AI builds / month</li>
+          <li>10 active projects</li>
+          <li>30 MB ZIP upload</li>
+          <li>Live preview + auto-fix</li>
+          <li>Standard support (48 hours)</li>
+        </ul>
+        <button class="btn ghost block plan-btn" type="button" data-plan="Starter" data-price="199" data-period="1 month">Pay ₹199</button>
+      </article>
+
+      <article class="plan">
+        <div class="plan-top">
+          <span class="plan-name">Pro</span>
+          <span class="plan-tag">3 months</span>
+        </div>
+        <div class="plan-price"><strong>₹399</strong><span>/ 3 months</span></div>
+        <p class="plan-for">Regular users ke liye — ₹133 / month, 33% saving.</p>
+        <ul class="plan-list">
+          <li>Everything in Starter</li>
+          <li><b>Unlimited</b> AI builds</li>
+          <li>30 active projects</li>
+          <li>Auto-fix priority queue</li>
+          <li>Priority support (24 hours)</li>
+          <li>Commercial use license</li>
+        </ul>
+        <button class="btn ghost block plan-btn" type="button" data-plan="Pro" data-price="399" data-period="3 months">Pay ₹399</button>
+      </article>
+
+      <article class="plan featured">
+        <span class="plan-badge">Most popular</span>
+        <div class="plan-top">
+          <span class="plan-name">Max</span>
+          <span class="plan-tag">6 months</span>
+        </div>
+        <div class="plan-price"><strong>₹799</strong><span>/ 6 months</span></div>
+        <p class="plan-for">Power users ke liye — ₹133 / month, 33% saving.</p>
+        <ul class="plan-list">
+          <li>Everything in Pro</li>
+          <li><b>Unlimited</b> projects</li>
+          <li>Faster AI queue</li>
+          <li>Weekly project backups</li>
+          <li>Early access to new features</li>
+          <li>Priority support (12 hours)</li>
+        </ul>
+        <button class="btn primary block plan-btn" type="button" data-plan="Max" data-price="799" data-period="6 months">Pay ₹799</button>
+      </article>
+
+      <article class="plan">
+        <span class="plan-badge value">Best value</span>
+        <div class="plan-top">
+          <span class="plan-name">Annual</span>
+          <span class="plan-tag">12 months</span>
+        </div>
+        <div class="plan-price"><strong>₹1199</strong><span>/ year</span></div>
+        <p class="plan-for">Best value — ₹100 / month, 50% saving.</p>
+        <ul class="plan-list">
+          <li>Everything in Max</li>
+          <li>Dedicated support (6 hours)</li>
+          <li>Custom domain setup help</li>
+          <li>Daily backups</li>
+          <li>Early access + roadmap input</li>
+          <li>Full commercial license</li>
+        </ul>
+        <button class="btn ghost block plan-btn" type="button" data-plan="Annual" data-price="1199" data-period="12 months">Pay ₹1199</button>
+      </article>
+    </div>
+
+    <p class="price-note">
+      Sab plans me payment ke baad <b>10 minute</b> ke andar activation. Login optional hai —
+      <a href="/login">account banayein</a> taaki plan aur projects save rahein.
+    </p>
+  </section>
+
   <!-- FAQ -->
   <section class="section wrap" id="faq">
     <div class="section-head">
@@ -267,6 +362,8 @@
     </div>
     <div class="footer-links">
       <a href="/app">Studio</a>
+      <a href="/login">Login</a>
+      <a href="#pricing">Premium</a>
       <a href="https://github.com/anadilanadil562-sudo/rehanvip-code" target="_blank" rel="noopener">GitHub</a>
       <a href="/robots.txt">Robots</a>
       <a href="/sitemap.xml">Sitemap</a>
@@ -275,5 +372,36 @@
   </div>
 </footer>
 
+<!-- UPI payment modal -->
+<div class="pay-modal" id="payModal" hidden>
+  <div class="pay-backdrop" data-close-pay></div>
+  <div class="pay-card" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+    <button class="pay-close" type="button" data-close-pay aria-label="Close payment window">✕</button>
+    <span class="eyebrow">UPI payment</span>
+    <h3 id="payTitle">Starter plan</h3>
+    <div class="pay-price"><strong id="payAmount">₹199</strong><span id="payPeriod">/ 1 month</span></div>
+
+    <div class="qr-shell">
+      <div class="qr-box" id="qrBox" aria-label="UPI QR code"></div>
+      <span class="qr-live"><i></i> Scan with any UPI app</span>
+    </div>
+
+    <div class="upi-row">
+      <span class="upi-label">UPI ID</span>
+      <code id="upiId">mddilmohamad01@ybl</code>
+      <button type="button" class="copy-btn" id="copyUpi">Copy</button>
+    </div>
+
+    <a class="btn primary block" id="upiLaunch" href="#">Pay in UPI app <span aria-hidden="true">→</span></a>
+
+    <p class="pay-note">
+      Payment ke baad screenshot bhejein — plan 10 minute me activate ho jayega.
+      Login optional hai; account banaoge to plan save rahega.
+    </p>
+  </div>
+</div>
+
+<script src="vendor/qrcode.js"></script>
+<script src="home.js?v=1"></script>
 </body>
 </html>
