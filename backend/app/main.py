@@ -863,6 +863,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, {"models": MODELS, "default": DEFAULT_MODEL})
         if path == "/api/settings":
             return self._send_json(200, public_settings())
+        if path in ("/", "/home", "/home/"):
+            return self._serve_file("home.html")
+        if path in ("/app", "/app/", "/studio", "/studio/"):
+            return self._serve_file("index.html")
         if path == "/robots.txt":
             base = self._public_base()
             return self._send_text(
@@ -879,6 +883,7 @@ class Handler(BaseHTTPRequestHandler):
                 '<?xml version="1.0" encoding="UTF-8"?>\n'
                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                 f"  <url><loc>{base}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n"
+                f"  <url><loc>{base}/app</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>\n"
                 "</urlset>\n"
             )
             return self._send_text(200, body, "application/xml; charset=utf-8")

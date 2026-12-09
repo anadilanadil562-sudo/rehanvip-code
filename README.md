@@ -3,6 +3,11 @@
 Coding AI powered by **Google AI Studio (Gemini)**. Chat with an AI coding partner, generate complete
 projects, edit files, preview them live and download a ZIP — all from one local web app.
 
+The app has a **professional landing page** at `/` and the studio at `/app` (also `/studio`).
+Local: `http://127.0.0.1:8000/` → home, `http://127.0.0.1:8000/app` → studio.
+
+SEO extras: meta description/Open Graph, JSON-LD, dynamic `/robots.txt` and `/sitemap.xml`.
+
 - **7 Gemini models** selectable from the top bar (Gemini 3.5 Flash-Lite — the default, fastest on
   the free tier — plus 3.1 Flash-Lite, 4 Hydrogen, 4 Neon, 4 Carbon, 3.8 Flash and 3.6 Flash).
 - **Build mode** writes complete project files (`index.html`, CSS, JS, …) straight into the workspace.
